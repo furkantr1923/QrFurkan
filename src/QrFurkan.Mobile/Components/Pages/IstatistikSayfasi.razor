@@ -1,0 +1,59 @@
+@page "/istatistik"
+@inject KayitDeposu Depo
+@inject Veritabani Vt
+
+<UstBar Baslik="İstatistikler" AltBaslik="Tüm veriler cihazınızda hesaplanır" Geri="true" />
+
+<div class="icerik">
+    @if (_i == null)
+    {
+        <Iskelet Adet="4" Yukseklik="110" />
+    }
+    else
+    {
+        <div class="izgara-3">
+            <div class="stat"><div class="deger parlak-metin">@_i.ToplamTarama</div><div class="etiket">Tarama</div></div>
+            <div class="stat"><div class="deger">@_i.ToplamQr</div><div class="etiket">QR oluşturma</div></div>
+            <div class="stat"><div class="deger">@_i.ToplamBarkod</div><div class="etiket">Barkod</div></div>
+            <div class="stat"><div class="deger">@_i.Favori</div><div class="etiket">Favori</div></div>
+            <div class="stat"><div class="deger" style="color:var(--supheli)">@_i.GuvenlikUyarisi</div><div class="etiket">Güvenlik uyarısı</div></div>
+            <div class="stat"><div class="deger" style="color:var(--tehlikeli)">@_i.Tehlikeli</div><div class="etiket">Tehlikeli</div></div>
+        </div>
+
+        <div class="kart" style="margin-top:14px">
+            <div class="esnek arasi"><div class="kart-baslik" style="margin:0">Etkinlik</div><Sekmeler Secenekler="Donemler" @bind-Secili="_donem" /></div>
+            <div style="margin-top:12px"><CubukGrafik Veriler="@(_donem == "gun" ? _i.Gunluk : _donem == "hafta" ? _i.Haftalik : _i.Aylik)" /></div>
+        </div>
+
+        if (_i.Turler.Count > 0)
+        {
+            <div class="kart" style="margin-top:14px">
+                <div class="kart-baslik">Türlere göre</div>
+                @{ var enfazla = Math.Max(1, _i.Turler.Max(t => t.Sayi)); }
+                @foreach (var (tur, sayi) in _i.Turler)
+                {
+                    <div class="yatay-cubuk"><span class="kes" style="width:110px">@Gorsel.TurAdi(tur)</span><div class="iz"><i style="width:@(S.N(sayi * 100.0 / enfazla))%"></i></div><b>@sayi</b></div>
+                }
+            </div>
+        }
+
+        if (_i.EnCokTaranan.Count > 0)
+        {
+            <div class="kart" style="margin-top:14px">
+                <div class="kart-baslik">En çok taranan</div>
+                @foreach (var (icerik, sayi) in _i.EnCokTaranan)
+                {
+                    <div class="ayar-satiri"><div class="metin"><b class="kes" style="font-weight:600">@S.Kisalt(icerik, 60)</b></div><span class="rozet">×@sayi</span></div>
+                }
+            </div>
+        }
+        <p class="kucuk soluk" style="margin:14px 4px">Veritabanı boyutu: @((Vt.DosyaBoyutu() / 1024.0).ToString("0.#", S.Tr)) KB</p>
+    }
+</div>
+
+@code {
+    private static readonly IReadOnlyList<(string, string)> Donemler = new[] { ("gun", "7 gün"), ("hafta", "8 hafta"), ("ay", "6 ay") };
+    private Istatistik? _i;
+    private string _donem = "gun";
+    protected override async Task OnInitializedAsync() => _i = await Depo.Istatistik();
+}

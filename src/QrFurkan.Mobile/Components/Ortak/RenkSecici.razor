@@ -1,0 +1,21 @@
+<div class="renk-secici">
+    <input type="color" value="@Deger" @onchange="Degisti" aria-label="@Etiket" />
+    <div class="buyu">
+        <div class="mini soluk">@Etiket</div>
+        <input class="girdi mono" style="padding:8px 10px;font-size:13px" value="@Deger" maxlength="7" @onchange="Degisti" />
+    </div>
+</div>
+
+@code {
+    [Parameter] public string Deger { get; set; } = "#000000";
+    [Parameter] public EventCallback<string> DegerChanged { get; set; }
+    [Parameter] public string Etiket { get; set; } = "Renk";
+    private async Task Degisti(ChangeEventArgs e)
+    {
+        var v = e.Value?.ToString() ?? "";
+        if (!v.StartsWith('#')) v = "#" + v;
+        if (!Renk.Gecerli(v)) return;
+        Deger = Renk.Normal(v);
+        await DegerChanged.InvokeAsync(Deger);
+    }
+}

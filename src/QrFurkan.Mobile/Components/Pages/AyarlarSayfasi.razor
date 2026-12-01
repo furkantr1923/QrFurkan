@@ -1,0 +1,157 @@
+@page "/ayarlar"
+@inject Ayarlar Ayar
+@inject Arayuz Ui
+@inject SesServisi Ses
+@inject KayitDeposu Depo
+@inject Veritabani Vt
+
+<UstBar Baslik="Ayarlar" AltBaslik="@($"QR FURKAN {UygulamaBilgisi.Surum}")" />
+
+<div class="icerik">
+    <div class="kart">
+        <a class="menu-satiri" href="guvenlik"><span class="simge"><Ikon Ad="kalkan" Boyut="18" /></span><span class="buyu"><b>Güvenlik ve kilit</b><br /><small class="soluk">Bağlantı analizi, PIN, otomatik kilit</small></span><Ikon Ad="ileri" Boyut="16" /></a>
+        <a class="menu-satiri" href="yedekleme"><span class="simge"><Ikon Ad="yedek" Boyut="18" /></span><span class="buyu"><b>Yedekleme</b><br /><small class="soluk">Manuel/otomatik, şifreli yedek, geri yükleme</small></span><Ikon Ad="ileri" Boyut="16" /></a>
+        <a class="menu-satiri" href="favoriler"><span class="simge"><Ikon Ad="yildiz" Boyut="18" /></span><span class="buyu"><b>Favoriler ve klasörler</b></span><Ikon Ad="ileri" Boyut="16" /></a>
+        <a class="menu-satiri" href="istatistik"><span class="simge"><Ikon Ad="istatistik" Boyut="18" /></span><span class="buyu"><b>İstatistikler</b></span><Ikon Ad="ileri" Boyut="16" /></a>
+    </div>
+
+    <h3 style="margin:20px 4px 8px">🎨 Görünüm</h3>
+    <div class="kart">
+        <div class="alan"><label>Tema</label><Sekmeler Secenekler="Temalar" Secili="@Ayar.Tema" SeciliChanged="v => Ayar.Tema = v" /></div>
+        <div class="alan"><label>Vurgu rengi</label>
+            <div class="esnek" style="gap:10px">
+                @foreach (var (kod, renk) in Vurgular)
+                {
+                    var k = kod;
+                    <button style="width:40px;height:40px;border-radius:14px;background:@renk;border:3px solid @(Ayar.Vurgu == k ? "var(--metin-1)" : "transparent")" @onclick="() => Ayar.Vurgu = k" aria-label="@k"></button>
+                }
+            </div>
+        </div>
+        <div class="ayar-satiri"><div class="metin"><b>Animasyonları azalt</b><small>Hareket hassasiyeti ve pil tasarrufu için</small></div><Anahtar Deger="Ayar.AzAnimasyon" DegerChanged="v => Ayar.AzAnimasyon = v" /></div>
+    </div>
+
+    <h3 style="margin:20px 4px 8px">📷 Tarama</h3>
+    <div class="kart">
+        <div class="ayar-satiri"><div class="metin"><b>Sürekli tarama</b><small>Kamerayı kapatmadan art arda</small></div><Anahtar Deger="Ayar.SurekliTarama" DegerChanged="v => Ayar.SurekliTarama = v" /></div>
+        <div class="ayar-satiri"><div class="metin"><b>Çoklu kod algılama</b></div><Anahtar Deger="Ayar.CokluAlgilama" DegerChanged="v => Ayar.CokluAlgilama = v" /></div>
+        <div class="ayar-satiri"><div class="metin"><b>Tüm biçimleri tara</b><small>Kapalıysa yalnızca QR (daha hızlı)</small></div><Anahtar Deger="Ayar.TumBicimler" DegerChanged="v => Ayar.TumBicimler = v" /></div>
+        <div class="ayar-satiri"><div class="metin"><b>Flaşı otomatik aç</b></div><Anahtar Deger="Ayar.OtomatikFlas" DegerChanged="v => Ayar.OtomatikFlas = v" /></div>
+        <div class="ayar-satiri"><div class="metin"><b>Geçmişe kaydet</b></div><Anahtar Deger="Ayar.GecmiseKaydet" DegerChanged="v => Ayar.GecmiseKaydet = v" /></div>
+        <div class="alan" style="margin-top:12px"><label>Taramadan sonra</label><Sekmeler Secenekler="TaramaSonrasi" Secili="@Ayar.TaramaSonrasi" SeciliChanged="v => Ayar.TaramaSonrasi = v" /></div>
+        <div class="alan" style="margin-bottom:0"><label>Kamera kalitesi</label><Sekmeler Secenekler="Kaliteler" Secili="@Ayar.KameraKalitesi" SeciliChanged="v => Ayar.KameraKalitesi = v" /></div>
+    </div>
+
+    <h3 style="margin:20px 4px 8px">🔊 Ses ve titreşim</h3>
+    <div class="kart">
+        <div class="ayar-satiri"><div class="metin"><b>Sesler</b><small>Tüm sesleri aç/kapat</small></div><Anahtar Deger="Ayar.SesAcik" DegerChanged="v => Ayar.SesAcik = v" /></div>
+        <div class="ayar-satiri"><div class="metin"><b>Tarama sesi</b></div><button class="dugme hayalet kucuk" @onclick="Ses.Tarama">▶</button><Anahtar Deger="Ayar.TaramaSesi" Pasif="!Ayar.SesAcik" DegerChanged="v => Ayar.TaramaSesi = v" /></div>
+        <div class="ayar-satiri"><div class="metin"><b>Oluşturma sesi</b></div><button class="dugme hayalet kucuk" @onclick="Ses.Olusturma">▶</button><Anahtar Deger="Ayar.OlusturmaSesi" Pasif="!Ayar.SesAcik" DegerChanged="v => Ayar.OlusturmaSesi = v" /></div>
+        <div class="ayar-satiri"><div class="metin"><b>Hata sesi</b></div><button class="dugme hayalet kucuk" @onclick="Ses.Hata">▶</button><Anahtar Deger="Ayar.HataSesi" Pasif="!Ayar.SesAcik" DegerChanged="v => Ayar.HataSesi = v" /></div>
+        <div class="ayar-satiri"><div class="metin"><b>Başarı sesi</b></div><button class="dugme hayalet kucuk" @onclick="Ses.Tamam">▶</button><Anahtar Deger="Ayar.TamamSesi" Pasif="!Ayar.SesAcik" DegerChanged="v => Ayar.TamamSesi = v" /></div>
+        <div class="ayar-satiri"><div class="metin"><b>Titreşim</b><small>Seslerden bağımsız</small></div><Anahtar Deger="Ayar.Titresim" DegerChanged="v => Ayar.Titresim = v" /></div>
+    </div>
+
+    <h3 id="kisayollar" style="margin:20px 4px 8px">⚡ Ana sayfa kısayolları</h3>
+    <div class="kart">
+        <p class="kucuk soluk" style="margin-top:0">En fazla 9 kısayol seçin (seçim sırası korunur).</p>
+        <div class="cipler" style="flex-wrap:wrap">
+            @foreach (var (kod, k) in AnaSayfa.TumKisayollar)
+            {
+                var kd = kod;
+                <button class="cip @(_kisayollar.Contains(kd) ? "secili" : "")" @onclick="() => KisayolDegistir(kd)">@k.Ad</button>
+            }
+        </div>
+        <p class="kucuk soluk">Ana ekran widget'ı ve uygulama simgesine uzun basınca açılan kısayollar (Tara, Oluştur, Geçmiş) da kullanılabilir.</p>
+    </div>
+
+    <h3 style="margin:20px 4px 8px">🔒 Gizlilik ve veri</h3>
+    <div class="kart">
+        <div class="ayar-satiri"><div class="metin"><b>Wi-Fi şifrelerini geçmişte sakla</b><small>Varsayılan kapalı; şifreler maskelenir</small></div><Anahtar Deger="Ayar.WifiSifresiKaydet" DegerChanged="WifiDegisti" /></div>
+        <div class="alan" style="margin-top:12px"><label>Geçmişi otomatik temizle (favoriler hariç)</label>
+            <select class="girdi" value="@Ayar.GecmisSaklamaGun" @onchange="SaklamaDegisti">
+                <option value="0">Asla</option><option value="7">7 günden eski</option><option value="30">30 günden eski</option><option value="90">90 günden eski</option><option value="365">1 yıldan eski</option>
+            </select>
+        </div>
+        <button class="menu-satiri" @onclick="Sikistir"><span class="simge"><Ikon Ad="katman" Boyut="18" /></span><span class="buyu">Veritabanını sıkıştır (@((Vt.DosyaBoyutu() / 1024.0).ToString("0", S.Tr)) KB)</span></button>
+        <button class="menu-satiri" style="color:var(--tehlikeli)" @onclick="TumVerileriSil"><span class="simge"><Ikon Ad="cop" Boyut="18" /></span><span class="buyu">Tüm verileri sil</span></button>
+    </div>
+
+    <h3 style="margin:20px 4px 8px">ℹ️ Uygulama</h3>
+    <div class="kart">
+        <a class="menu-satiri" href="izinler"><span class="simge"><Ikon Ad="izin" Boyut="18" /></span><span class="buyu">İzinler</span><Ikon Ad="ileri" Boyut="16" /></a>
+        <a class="menu-satiri" href="yardim"><span class="simge"><Ikon Ad="yardim" Boyut="18" /></span><span class="buyu">Yardım ve rehber</span><Ikon Ad="ileri" Boyut="16" /></a>
+        <a class="menu-satiri" href="gizlilik"><span class="simge"><Ikon Ad="kilit" Boyut="18" /></span><span class="buyu">Gizlilik</span><Ikon Ad="ileri" Boyut="16" /></a>
+        <a class="menu-satiri" href="hakkinda"><span class="simge"><Ikon Ad="bilgi" Boyut="18" /></span><span class="buyu">Hakkında ve güncellemeler</span><Ikon Ad="ileri" Boyut="16" /></a>
+        <button class="menu-satiri" @onclick="() => _gunlukAcik = true"><span class="simge"><Ikon Ad="not" Boyut="18" /></span><span class="buyu">Hata günlüğü</span></button>
+        <button class="menu-satiri" @onclick="AyarlariSifirla"><span class="simge"><Ikon Ad="guncelle" Boyut="18" /></span><span class="buyu">Ayarları varsayılana döndür</span></button>
+        <button class="menu-satiri" @onclick="() => Ayar.TanitimGoruldu = false"><span class="simge"><Ikon Ad="simsek" Boyut="18" /></span><span class="buyu">Tanıtımı yeniden göster</span></button>
+    </div>
+</div>
+
+<AltSayfa @bind-Acik="_gunlukAcik" Baslik="Hata günlüğü">
+    <p class="kucuk soluk">Günlük yalnızca bu cihazda tutulur; kişisel içerik (taranan veriler) yazılmaz. Bir hatayı bildirirken paylaşabilirsiniz.</p>
+    <pre class="mono kucuk" style="max-height:300px;overflow:auto;white-space:pre-wrap;background:var(--cam-2);padding:10px;border-radius:12px">@(_gunlukAcik ? (HataKaydi.Oku() is { Length: > 0 } g ? g : "Kayıtlı hata yok 🎉") : "")</pre>
+    <div class="izgara-2">
+        <button class="dugme ikincil" @onclick="GunlukPaylas">Paylaş</button>
+        <button class="dugme tehlike" @onclick="GunlukTemizle">Temizle</button>
+    </div>
+</AltSayfa>
+
+@code {
+    private static readonly IReadOnlyList<(string, string)> Temalar = new[] { ("koyu", "🌙 Koyu"), ("acik", "☀️ Açık"), ("sistem", "Sistem") };
+    private static readonly (string Kod, string Renk)[] Vurgular = { ("siyan", "#22E4FF"), ("mor", "#8B5CFF"), ("pembe", "#FF3DCB"), ("yesil", "#3DFFA8") };
+    private static readonly IReadOnlyList<(string, string)> TaramaSonrasi = new[] { ("sonuc", "Sonucu göster"), ("kopyala", "Kopyala + göster") };
+    private static readonly IReadOnlyList<(string, string)> Kaliteler = new[] { ("dusuk", "Düşük"), ("orta", "Orta"), ("yuksek", "Yüksek") };
+    private List<string> _kisayollar = new();
+    private bool _gunlukAcik;
+
+    protected override void OnInitialized() => _kisayollar = Ayar.Kisayollar.Split(',', StringSplitOptions.RemoveEmptyEntries).ToList();
+
+    private void KisayolDegistir(string k)
+    {
+        if (!_kisayollar.Remove(k))
+        {
+            if (_kisayollar.Count >= 9) { Ui.Goster("En fazla 9 kısayol seçebilirsiniz.", "hata"); return; }
+            _kisayollar.Add(k);
+        }
+        Ayar.Kisayollar = string.Join(",", _kisayollar);
+    }
+
+    private async Task WifiDegisti(bool v)
+    {
+        if (v && !await Ui.Onayla("Wi-Fi şifreleri saklansın mı?", "Bundan sonra taranan/oluşturulan Wi-Fi şifreleri geçmişte (yalnızca bu cihazda) açık metin olarak saklanır ve yedeklere dahil olur. Şifreli yedek kullanmanız önerilir.", "Sakla")) return;
+        Ayar.WifiSifresiKaydet = v;
+    }
+
+    private async Task SaklamaDegisti(ChangeEventArgs e)
+    {
+        var gun = int.Parse(e.Value?.ToString() ?? "0");
+        Ayar.GecmisSaklamaGun = gun;
+        if (gun > 0) { var n = await Depo.EskileriTemizle(gun); if (n > 0) Ui.Goster($"{n} eski kayıt temizlendi", "basari"); }
+    }
+
+    private async Task Sikistir() { await Vt.Sikistir(); Ui.Goster("Veritabanı sıkıştırıldı ✅", "basari"); }
+
+    private async Task TumVerileriSil()
+    {
+        if (!await Ui.Onayla("Tüm veriler silinsin mi?", "Geçmiş, favoriler, klasörler ve kayıtlı tasarımlar kalıcı olarak silinir. Ayarlar korunur. Önce yedek almanız önerilir.", "Hepsini sil", tehlikeli: true)) return;
+        await Depo.HepsiniSil();
+        Ui.Goster("Tüm veriler silindi", "basari");
+    }
+
+    private async Task AyarlariSifirla()
+    {
+        if (!await Ui.Onayla("Ayarlar sıfırlansın mı?", "Tüm ayarlar varsayılana döner. Verileriniz ve PIN etkilenmez.", "Sıfırla")) return;
+        Ayar.Sifirla();
+        _kisayollar = Ayar.Kisayollar.Split(',').ToList();
+        Ui.Goster("Ayarlar sıfırlandı", "basari");
+    }
+
+    private void GunlukTemizle() { HataKaydi.Temizle(); _gunlukAcik = false; Ui.Goster("Günlük temizlendi", "basari"); }
+
+    private async Task GunlukPaylas()
+    {
+        var metin = $"QR FURKAN {UygulamaBilgisi.Surum} ({UygulamaBilgisi.Derleme})\n{UygulamaBilgisi.Cihaz}\n\n{HataKaydi.Oku()}";
+        await Share.Default.RequestAsync(new ShareTextRequest { Title = "QR FURKAN hata günlüğü", Text = metin });
+    }
+}

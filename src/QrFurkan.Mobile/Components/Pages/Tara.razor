@@ -1,0 +1,70 @@
+@page "/tara"
+@inject TaramaServisi Tarama
+@inject Ayarlar Ayar
+@inject NavigationManager Nav
+
+<UstBar Baslik="Tara" AltBaslik="Kamera, galeri veya dosya" />
+
+<div class="icerik">
+    @if (_izin != null)
+    {
+        <div class="@(_izin == "Desteklenmiyor" ? "uyari-kutu" : "hata-kutu")">
+            @switch (_izin)
+            {
+                case "IzinReddedildi":
+                    <span>Kamera izni verilmedi. Taramak için izin gerekli; galeriden veya dosyadan tarayabilirsiniz.</span>
+                    break;
+                case "KaliciRed":
+                    <span>Kamera izni kalıcı olarak reddedildi. Ayarlardan izin verebilirsiniz.</span>
+                    <button class="dugme kucuk" style="margin-top:8px" @onclick="AppInfo.Current.ShowSettingsUI">Uygulama ayarlarını aç</button>
+                    break;
+                default:
+                    <span>Bu cihazda kullanılabilir kamera bulunamadı. Galeri veya dosya ile tarayın.</span>
+                    break;
+            }
+        </div>
+    }
+
+    <section class="kahraman ortala" style="padding:30px 18px">
+        <i class="tarama-isigi"></i>
+        <div class="tur-simge" style="width:84px;height:84px;margin:0 auto 12px;border-radius:26px;background:var(--grad);color:#fff"><Ikon Ad="tara" Boyut="40" /></div>
+        <h2 style="font-size:20px">Kamerayla tara</h2>
+        <p class="soluk kucuk" style="margin:6px 0 16px">QR, EAN, UPC, Code 128/39/93, ITF, Codabar, PDF417, Data Matrix, Aztec</p>
+        <button class="dugme" @onclick="KameraAc"><Ikon Ad="kamera" Boyut="20" /> Kamerayı aç</button>
+    </section>
+
+    <div class="izgara-2" style="margin-top:14px">
+        <button class="eylem-karo" @onclick="Tarama.GaleridenTara"><span class="simge"><Ikon Ad="resim" /></span><b>Galeriden</b><small>Fotoğraftan kod oku</small></button>
+        <button class="eylem-karo" @onclick="Tarama.DosyadanTara"><span class="simge"><Ikon Ad="dosya" /></span><b>Dosyadan</b><small>PNG, JPG, WEBP…</small></button>
+    </div>
+
+    <div class="kart" style="margin-top:14px">
+        <div class="kart-baslik">Tarama ayarları</div>
+        <div class="ayar-satiri"><div class="metin"><b>Sürekli tarama</b><small>Kamerayı kapatmadan art arda tara</small></div><Anahtar Deger="Ayar.SurekliTarama" DegerChanged="v => Ayar.SurekliTarama = v" /></div>
+        <div class="ayar-satiri"><div class="metin"><b>Çoklu algılama</b><small>Aynı karede birden fazla kod</small></div><Anahtar Deger="Ayar.CokluAlgilama" DegerChanged="v => Ayar.CokluAlgilama = v" /></div>
+        <div class="ayar-satiri"><div class="metin"><b>Geçmişe kaydet</b><small>Kapalıysa sonuç yalnızca gösterilir</small></div><Anahtar Deger="Ayar.GecmiseKaydet" DegerChanged="v => Ayar.GecmiseKaydet = v" /></div>
+        <a class="menu-satiri" href="ayarlar"><span class="simge"><Ikon Ad="ayar" Boyut="18" /></span><span class="buyu">Tüm tarama ayarları</span><Ikon Ad="ileri" Boyut="16" /></a>
+    </div>
+
+    <div class="bilgi-kutu" style="margin-top:14px">
+        💡 İpucu: Başka bir uygulamadan bir görseli <b>Paylaş › QR FURKAN</b> ile gönderirseniz içindeki kod otomatik okunur.
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "izin")] public string? IzinSorgu { get; set; }
+    [SupplyParameterFromQuery(Name = "dosya")] public int? Dosya { get; set; }
+    private string? _izin;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _izin = IzinSorgu;
+        if (Dosya == 1) { Nav.NavigateTo("tara", replace: true); await Tarama.DosyadanTara(); }
+    }
+
+    private async Task KameraAc()
+    {
+        var d = await Tarama.KameraAc();
+        _izin = d == TaramaServisi.KameraDurumu.Acildi ? null : d.ToString();
+    }
+}

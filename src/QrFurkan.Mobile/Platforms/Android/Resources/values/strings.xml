@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="kisayol_tara">QR tara</string>
+    <string name="kisayol_tara_uzun">Kamerayla QR veya barkod tara</string>
+    <string name="kisayol_olustur">QR oluştur</string>
+    <string name="kisayol_olustur_uzun">Yeni QR kod oluştur</string>
+    <string name="kisayol_gecmis">Geçmiş</string>
+    <string name="kisayol_gecmis_uzun">Tarama ve oluşturma geçmişi</string>
+    <string name="widget_aciklama">QR tara, oluştur, favoriler ve son işlemler</string>
+</resources>

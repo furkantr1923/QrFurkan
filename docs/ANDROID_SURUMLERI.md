@@ -1,0 +1,12 @@
+# 📱 Desteklenen Android sürümleri
+
+| Sürüm | API | Durum |
+|---|---|---|
+| Android 8.0 – 9 | 26–28 | ✅ Destekleniyor (Wi-Fi: şifre panoya kopyalanır + ayarlar açılır) |
+| Android 10 | 29 | ✅ Destekleniyor |
+| Android 11 – 12L | 30–32 | ✅ Wi-Fi "ağı kaydet" sistem penceresi |
+| Android 13 – 16 | 33–36 | ✅ Bildirim izni çalışma anında istenir |
+
+**Neden en az API 26?** CameraX/ML Kit tarayıcı ve .NET 10 MAUI için pratik alt sınır; Android 8 altı cihaz payı çok düşüktür.
+
+**Hedef API**: .NET 10 Android iş yükünün varsayılanı (Google Play'in güncel hedef API şartını karşılar).

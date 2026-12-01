@@ -1,0 +1,161 @@
+@page "/kartvizit"
+@inject KayitDeposu Depo
+@inject Ayarlar Ayar
+@inject Arayuz Ui
+@inject SesServisi Ses
+
+<UstBar Baslik="Kartvizit" AltBaslik="vCard QR + kart tasarımı" Geri="true" />
+
+<div class="icerik">
+    <div class="kartvizit">@((MarkupString)(_kartSvg ?? ""))</div>
+    @if (_hata != null && _dokunuldu)
+    {
+        <div class="hata-kutu" style="margin-top:10px">@_hata</div>
+    }
+
+    <Sekmeler Secenekler="SekmeListesi" @bind-Secili="_sekme" Sinif="tam" />
+
+    @if (_sekme == "bilgi")
+    {
+        <div class="kart" style="margin-top:12px">
+            <div class="izgara-2">
+                <div class="alan"><label>Ad *</label><input class="girdi" @bind="_k.Ad" @bind:event="oninput" @bind:after="Ciz" /></div>
+                <div class="alan"><label>Soyad</label><input class="girdi" @bind="_k.Soyad" @bind:event="oninput" @bind:after="Ciz" /></div>
+            </div>
+            <div class="izgara-2">
+                <div class="alan"><label>Şirket</label><input class="girdi" @bind="_k.Sirket" @bind:event="oninput" @bind:after="Ciz" /></div>
+                <div class="alan"><label>Pozisyon</label><input class="girdi" @bind="_k.Pozisyon" @bind:event="oninput" @bind:after="Ciz" /></div>
+            </div>
+            <div class="izgara-2">
+                <div class="alan"><label>Cep telefonu</label><input class="girdi" type="tel" @bind="_k.Telefon" @bind:event="oninput" @bind:after="Ciz" /></div>
+                <div class="alan"><label>İş telefonu</label><input class="girdi" type="tel" @bind="_k.IsTelefonu" @bind:event="oninput" @bind:after="Ciz" /></div>
+            </div>
+            <div class="alan"><label>E-posta</label><input class="girdi" type="email" @bind="_k.Eposta" @bind:event="oninput" @bind:after="Ciz" /></div>
+            <div class="alan"><label>Web sitesi</label><input class="girdi" type="url" @bind="_k.Web" @bind:event="oninput" @bind:after="Ciz" /></div>
+            <div class="alan"><label>LinkedIn</label><input class="girdi" @bind="_k.Linkedin" @bind:event="oninput" @bind:after="Ciz" placeholder="linkedin.com/in/…" /></div>
+            <div class="alan"><label>Adres</label><input class="girdi" @bind="_k.Adres" @bind:event="oninput" @bind:after="Ciz" /></div>
+            <div class="izgara-3">
+                <div class="alan"><label>Şehir</label><input class="girdi" @bind="_k.Sehir" @bind:event="oninput" @bind:after="Ciz" /></div>
+                <div class="alan"><label>Posta kodu</label><input class="girdi" @bind="_k.PostaKodu" @bind:event="oninput" @bind:after="Ciz" /></div>
+                <div class="alan"><label>Ülke</label><input class="girdi" @bind="_k.Ulke" @bind:event="oninput" @bind:after="Ciz" /></div>
+            </div>
+            <div class="alan"><label>Doğum günü</label><input class="girdi" type="date" value="@_k.DogumGunu" @onchange="DogumGunuDegisti" /></div>
+            <div class="alan" style="margin-bottom:0"><label>Not</label><textarea class="girdi" maxlength="300" @bind="_k.Not" @bind:event="oninput" @bind:after="Ciz"></textarea></div>
+        </div>
+    }
+    else
+    {
+        <div class="kart" style="margin-top:12px">
+            <div class="kart-baslik">Kart teması</div>
+            <div class="cipler">
+                @foreach (var t in KartCizici.Temalar)
+                {
+                    var tema = t;
+                    <button class="cip @(_tema == tema ? "secili" : "")" @onclick="() => { _tema = tema; Ciz(); }"><i style="display:inline-block;width:12px;height:12px;border-radius:50%;background:@tema.Vurgu;margin-right:6px"></i>@tema.Ad</button>
+                }
+            </div>
+            <div class="ayar-satiri" style="margin-top:8px"><div class="metin"><b>QR solda</b><small>Yerleşimi ters çevir</small></div><Anahtar Deger="_qrSolda" DegerChanged="v => { _qrSolda = v; Ciz(); }" /></div>
+            <div class="ayar-satiri"><div class="metin"><b>Fotoğraf</b><small>Yalnızca kart görselinde; QR'a eklenmez</small></div>
+                @if (_k.FotografDataUrl == null)
+                {
+                    <button class="dugme kucuk" @onclick="FotoSec">Seç</button>
+                }
+                else
+                {
+                    <button class="dugme ikincil kucuk" @onclick="() => { _k.FotografDataUrl = null; Ciz(); }">Kaldır</button>
+                }
+            </div>
+            <div class="kart-baslik" style="margin-top:12px">QR şablonu</div>
+            <div class="cipler">
+                @foreach (var s in Sablonlar.Hepsi)
+                {
+                    var sablon = s;
+                    <button class="cip @(_sablon == sablon.Kod ? "secili" : "")" @onclick="() => { _sablon = sablon.Kod; Ciz(); }">@sablon.Ad</button>
+                }
+            </div>
+        </div>
+    }
+
+    <div class="izgara-3" style="margin-top:16px">
+        <button class="dugme ikincil" disabled="@(_qrSvg == null)" @onclick="() => _disa = (_qrSvg, 1.0, true)"><Ikon Ad="qr" Boyut="18" /> QR</button>
+        <button class="dugme ikincil" disabled="@(_kartSvg == null)" @onclick="() => _disa = (_kartSvg, KartCizici.Yukseklik / KartCizici.Genislik, true)"><Ikon Ad="indir" Boyut="18" /> Kart</button>
+        <button class="dugme" disabled="@(_qrSvg == null)" @onclick="Kaydet"><Ikon Ad="tik" Boyut="18" /> Kaydet</button>
+    </div>
+    <button class="dugme hayalet tam" style="margin-top:8px" disabled="@(_vcard == null)" @onclick="VcfPaylas">.vcf dosyası olarak paylaş</button>
+</div>
+
+@if (_disa.Acik && _disa.Svg != null)
+{
+    <DisaAktarPaneli Acik="true" AcikChanged="v => { if (!v) _disa = (null, 1, false); }" Svg="@_disa.Svg" Oran="@_disa.Oran" Ad="@("Kartvizit_" + _k.TamAd)" Baslik="@_k.TamAd" />
+}
+
+@code {
+    private static readonly IReadOnlyList<(string, string)> SekmeListesi = new[] { ("bilgi", "Bilgiler"), ("tasarim", "Kart tasarımı") };
+    private KartvizitBilgisi _k = new();
+    private KartCizici.Tema _tema = KartCizici.Temalar[0];
+    private string _sekme = "bilgi", _sablon = "imza";
+    private string? _kartSvg, _qrSvg, _vcard, _hata;
+    private bool _qrSolda, _dokunuldu;
+    private (string? Svg, double Oran, bool Acik) _disa;
+
+    protected override void OnInitialized()
+    {
+        if (Json.Oku<KartvizitBilgisi>(Preferences.Default.Get("sonKartvizit", "")) is { } k) _k = k;
+        Ciz();
+    }
+
+    private void Ciz()
+    {
+        _hata = IcerikDogrulama.Kartvizit(_k);
+        if (!string.IsNullOrWhiteSpace(_k.Ad)) _dokunuldu = true;
+        _vcard = _hata == null ? IcerikOlusturucu.Kartvizit(_k) : null;
+        var ornek = _vcard ?? "BEGIN:VCARD\nVERSION:3.0\nFN:QR FURKAN\nEND:VCARD";
+        try
+        {
+            var t = (Sablonlar.Bul(_sablon) ?? Sablonlar.Hepsi[0]).Tasarim.Kopya();
+            t.Cerceve = CerceveTuru.Yok; t.SeffafArka = false; t.ArkaRenk = "#FFFFFF";
+            var qr = QrCizici.Ciz(ornek, t).Svg;
+            _qrSvg = _vcard != null ? qr : null;
+            var gosterim = _k.TamAd.Trim().Length == 0 ? new KartvizitBilgisi { Ad = "Adınız", Soyad = "Soyadınız", Pozisyon = "Pozisyon", Sirket = "Şirket", Telefon = "+90 5xx xxx xx xx", Eposta = "ad@ornek.com" } : _k;
+            _kartSvg = KartCizici.Ciz(gosterim, qr, _tema, _qrSolda);
+        }
+        catch (Exception e) { _hata = "Kartvizit QR'a sığmıyor: " + HataMesaji.Olustur(e); _qrSvg = null; }
+    }
+
+    private void DogumGunuDegisti(ChangeEventArgs e) { var v = e.Value?.ToString(); _k.DogumGunu = string.IsNullOrEmpty(v) ? null : v; Ciz(); }
+
+    private async Task FotoSec()
+    {
+        try
+        {
+            var f = await MediaPicker.Default.PickPhotoAsync();
+            if (f == null) return;
+            await using var s = await f.OpenReadAsync();
+            using var ms = new MemoryStream();
+            await s.CopyToAsync(ms);
+            if (ms.Length > 3_000_000) { Ui.Goster("Fotoğraf çok büyük (en fazla 3 MB).", "hata"); return; }
+            var mime = f.ContentType is { Length: > 0 } ct && ct.StartsWith("image/") ? ct : "image/jpeg";
+            _k.FotografDataUrl = $"data:{mime};base64,{Convert.ToBase64String(ms.ToArray())}";
+            Ciz();
+        }
+        catch (Exception e) { Ui.Goster("Fotoğraf seçilemedi: " + HataMesaji.Olustur(e), "hata"); }
+    }
+
+    private async Task Kaydet()
+    {
+        if (_vcard == null) return;
+        var foto = _k.FotografDataUrl; _k.FotografDataUrl = null;
+        Preferences.Default.Set("sonKartvizit", Json.Yaz(_k));   // fotoğraf tercihlere yazılmaz
+        _k.FotografDataUrl = foto;
+        var t = (Sablonlar.Bul(_sablon) ?? Sablonlar.Hepsi[0]).Tasarim.Kopya();
+        await Depo.Ekle(new Kayit { Islem = Islemler.QrOlusturma, Tur = nameof(IcerikTuru.Kartvizit), Format = "QR_CODE", Kaynak = "Kartvizit", Icerik = _vcard, Baslik = _k.TamAd, TasarimJson = Json.Yaz(t) });
+        Ses.Olusturma();
+        Ui.Goster("Kartvizit geçmişe kaydedildi ✅", "basari");
+    }
+
+    private async Task VcfPaylas()
+    {
+        if (_vcard == null) return;
+        await DisariServisi.Paylas(System.Text.Encoding.UTF8.GetBytes(_vcard.Replace("\n", "\r\n")), S.DosyaAdi(_k.TamAd) + ".vcf", "text/vcard");
+    }
+}

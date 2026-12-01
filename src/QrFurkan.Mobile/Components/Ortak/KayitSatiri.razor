@@ -1,0 +1,52 @@
+@inject NavigationManager Nav
+<div class="satir @(Secili ? "secili" : "")" @onclick="Tikla">
+    @if (SecimModu)
+    {
+        <span class="tur-simge" style="width:30px;height:30px;border-radius:10px;@(Secili ? "background:var(--grad);color:#fff" : "")"><Ikon Ad="tik" Boyut="16" /></span>
+    }
+    @if (Kucuk && Gorsel.Kucuk(Kayit) is string svg)
+    {
+        <div class="kucuk-qr">@((MarkupString)svg)</div>
+    }
+    else
+    {
+        <span class="tur-simge"><Ikon Ad="@Gorsel.TurIkonu(Kayit.Tur)" /></span>
+    }
+    <div class="buyu" style="min-width:0">
+        <div class="esnek" style="gap:6px">
+            <span class="baslik kes">@Kayit.Baslik</span>
+            @if (Kayit.Favori)
+            {
+                <Ikon Ad="yildiz" Boyut="14" Dolu="true" Sinif="parlak-yildiz" />
+            }
+        </div>
+        <div class="alt kes">@Gorsel.TurAdi(Kayit.Tur) · @Gorsel.IslemAdi(Kayit.Islem) · @Kayit.Tarih.ToLocalTime().ToString("dd MMM HH:mm", S.Tr)</div>
+        @if (Kayit.EtiketListesi.Any())
+        {
+            <div class="esnek sar" style="gap:4px;margin-top:4px">
+                @foreach (var e in Kayit.EtiketListesi.Take(3))
+                {
+                    <span class="rozet" style="padding:1px 7px">#@e</span>
+                }
+            </div>
+        }
+    </div>
+    @if (Kayit.Islem == Islemler.Tarama && Kayit.Guvenlik is "Supheli" or "Tehlikeli")
+    {
+        <GuvenlikRozeti Durum="@Kayit.Guvenlik" />
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public Kayit Kayit { get; set; } = default!;
+    [Parameter] public bool SecimModu { get; set; }
+    [Parameter] public bool Secili { get; set; }
+    [Parameter] public bool Kucuk { get; set; } = true;
+    [Parameter] public EventCallback<Kayit> SecimDegisti { get; set; }
+
+    private async Task Tikla()
+    {
+        if (SecimModu) await SecimDegisti.InvokeAsync(Kayit);
+        else Nav.NavigateTo("kayit/" + Kayit.Id);
+    }
+}

@@ -1,0 +1,66 @@
+@page "/hakkinda"
+@inject GuncellemeServisi Guncelleme
+@inject Ayarlar Ayar
+@inject Arayuz Ui
+
+<UstBar Baslik="Hakkında" Geri="true" />
+
+<div class="icerik">
+    <div class="ortala" style="padding:20px 0">
+        <img src="img/logo.svg" width="96" height="96" alt="" style="filter:drop-shadow(0 0 26px rgba(139,92,255,.6));animation:logoGir .7s both" />
+        <h2 style="margin-top:12px" class="parlak-metin">QR FURKAN</h2>
+        <p class="soluk">Sürüm @UygulamaBilgisi.Surum (@UygulamaBilgisi.Derleme)</p>
+        <p class="kucuk soluk">@UygulamaBilgisi.Cihaz</p>
+    </div>
+
+    <div class="kart">
+        <div class="kart-baslik">Güncellemeler</div>
+        @if (Guncelleme.GuncellemeVar && Guncelleme.SonBulunan is { } s)
+        {
+            <div class="basari-kutu"><b>Yeni sürüm: @s.Surum</b><div class="kucuk" style="white-space:pre-line;margin-top:6px">@S.Kisalt(s.Notlar, 600)</div></div>
+            <button class="dugme tam" @onclick="() => Launcher.Default.OpenAsync(s.IndirmeUrl ?? s.SayfaUrl)">GitHub'da aç</button>
+        }
+        else if (_mesaj != null)
+        {
+            <p class="kucuk soluk">@_mesaj</p>
+        }
+        <button class="dugme ikincil tam" style="margin-top:8px" disabled="@_kontrol" @onclick="Kontrol">
+            @if (_kontrol)
+            {
+                <span class="donen"></span>
+            }
+            Güncellemeleri denetle
+        </button>
+        <div class="ayar-satiri" style="margin-top:8px"><div class="metin"><b>Haftalık otomatik denetim</b><small>GitHub'a istek atar; varsayılan kapalı</small></div><Anahtar Deger="Ayar.OtomatikGuncellemeDenetimi" DegerChanged="v => Ayar.OtomatikGuncellemeDenetimi = v" /></div>
+        <p class="kucuk soluk">Uygulama kendini güncellemez; yeni APK'yı GitHub Releases sayfasından indirip yüklersiniz.</p>
+    </div>
+
+    <div class="kart" style="margin-top:14px">
+        <div class="kart-baslik">Proje</div>
+        <button class="menu-satiri" @onclick="@(() => Launcher.Default.OpenAsync("https://github.com/" + UygulamaBilgisi.GithubDeposu))"><span class="simge"><Ikon Ad="link" Boyut="18" /></span><span class="buyu">GitHub deposu</span></button>
+        <button class="menu-satiri" @onclick="@(() => Launcher.Default.OpenAsync("https://github.com/" + UygulamaBilgisi.GithubDeposu + "/issues"))"><span class="simge"><Ikon Ad="uyari" Boyut="18" /></span><span class="buyu">Hata bildir / öneri</span></button>
+        <a class="menu-satiri" href="gizlilik"><span class="simge"><Ikon Ad="kilit" Boyut="18" /></span><span class="buyu">Gizlilik</span></a>
+    </div>
+
+    <div class="kart" style="margin-top:14px">
+        <div class="kart-baslik">Açık kaynak bileşenler</div>
+        <p class="kucuk soluk" style="margin:0;line-height:1.7">
+            .NET MAUI (MIT) · ZXing.Net (Apache-2.0) · BarcodeScanning.Native.Maui (MIT) · Google ML Kit Barcode Scanning (Google API koşulları) · sqlite-net-pcl (MIT) ·
+            Harita verisi © OpenStreetMap katkıcıları (ODbL), karolar © CARTO.
+        </p>
+    </div>
+    <p class="kucuk soluk ortala" style="margin:18px 0">© @DateTime.Now.Year Furkan Baykal · MIT Lisansı · Resmî olmayan bağımsız proje</p>
+</div>
+
+@code {
+    private bool _kontrol;
+    private string? _mesaj;
+
+    private async Task Kontrol()
+    {
+        _kontrol = true;
+        try { _mesaj = await Guncelleme.Kontrol() ?? (Guncelleme.GuncellemeVar ? null : "En güncel sürümü kullanıyorsunuz ✅"); }
+        catch (Exception e) { _mesaj = "Denetlenemedi: " + HataMesaji.Olustur(e); }
+        finally { _kontrol = false; }
+    }
+}

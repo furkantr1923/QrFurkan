@@ -1,0 +1,43 @@
+@page "/olustur"
+@inject KayitDeposu Depo
+
+<UstBar Baslik="Oluştur" AltBaslik="QR kod, barkod ve kartvizit" />
+
+<div class="icerik">
+    <h3 style="margin:4px 0 10px">QR içerik türü</h3>
+    <div class="izgara-3">
+        @foreach (var t in IcerikTanimlari.Hepsi.Where(x => x.Olusturulabilir))
+        {
+            <a class="kisayol" href="@(t.Tur == IcerikTuru.Kartvizit ? "kartvizit" : "studyo/" + t.Tur)" title="@t.Aciklama">
+                <span class="simge"><Ikon Ad="@t.Ikon" Boyut="20" /></span>@t.Ad
+            </a>
+        }
+    </div>
+
+    <h3 style="margin:22px 0 10px">Diğer araçlar</h3>
+    <div class="izgara-2">
+        <a class="eylem-karo" href="barkod"><span class="simge"><Ikon Ad="barkod" /></span><b>Barkod</b><small>13 biçim, doğrulamalı</small></a>
+        <a class="eylem-karo" href="toplu"><span class="simge"><Ikon Ad="toplu" /></span><b>Toplu üretim</b><small>CSV / Excel → ZIP</small></a>
+        <a class="eylem-karo" href="sablonlar"><span class="simge"><Ikon Ad="sablon" /></span><b>Şablonlar</b><small>@Sablonlar.Hepsi.Count hazır tasarım</small></a>
+        <a class="eylem-karo" href="kartvizit"><span class="simge"><Ikon Ad="kisi" /></span><b>Kartvizit tasarla</b><small>vCard + kart görseli</small></a>
+    </div>
+
+    @if (_tasarimlar.Count > 0)
+    {
+        <h3 style="margin:22px 0 10px">Kayıtlı tasarımlarım</h3>
+        <div class="cipler">
+            @foreach (var t in _tasarimlar)
+            {
+                <a class="cip" href="@($"studyo/Url?tasarim={t.Id}")">@(t.Favori ? "⭐ " : "")@t.Ad</a>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private List<KayitliTasarim> _tasarimlar = new();
+    protected override async Task OnInitializedAsync()
+    {
+        try { _tasarimlar = await Depo.Tasarimlar(); } catch (Exception e) { HataKaydi.Yaz("Tasarımlar", e); }
+    }
+}

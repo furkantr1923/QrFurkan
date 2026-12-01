@@ -1,0 +1,43 @@
+@page "/coklu-sonuc"
+@inject TaramaServisi Tarama
+
+<UstBar Baslik="Birden fazla kod bulundu" AltBaslik="@($"{Tarama.SonCokluSonuc.Count} kod · {Kaynak}")" Geri="true" />
+
+<div class="icerik">
+    @if (Tarama.SonCokluSonuc.Count == 0)
+    {
+        <Bos Simge="tara" Baslik="Gösterilecek kod yok" Metin="Yeni bir tarama yapın." />
+    }
+    else
+    {
+        <p class="soluk kucuk">Açmak istediğiniz kodu seçin. Hepsini geçmişe de kaydedebilirsiniz.</p>
+        <div class="kart" style="padding:4px 8px">
+            @foreach (var k in Tarama.SonCokluSonuc)
+            {
+                var kod = k;
+                <button class="satir" style="width:100%;border:0;background:none;color:inherit;text-align:left" @onclick="() => Ac(kod)">
+                    <span class="tur-simge"><Ikon Ad="@(kod.Format.Contains("QR") ? "qr" : "barkod")" /></span>
+                    <div class="buyu" style="min-width:0"><div class="baslik kes">@S.Kisalt(kod.Metin, 80)</div><div class="alt">@KodCozucu.FormatAdi(kod.Format)</div></div>
+                    <Ikon Ad="ileri" Boyut="16" />
+                </button>
+            }
+        </div>
+        <button class="dugme tam" style="margin-top:14px" disabled="@_kaydediliyor" @onclick="HepsiniKaydet"><Ikon Ad="indir" Boyut="18" /> Hepsini geçmişe kaydet</button>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "kaynak")] public string? Kaynak { get; set; }
+    private bool _kaydediliyor;
+
+    private async Task Ac(CozulenKod k) => await Tarama.Isle(k.Metin, k.Format, Kaynak ?? "Galeri");
+
+    private async Task HepsiniKaydet()
+    {
+        _kaydediliyor = true;
+        var liste = Tarama.SonCokluSonuc.ToList();
+        foreach (var k in liste) await Tarama.Isle(k.Metin, k.Format, Kaynak ?? "Galeri", gezin: false);
+        _kaydediliyor = false;
+        Yonlendirme.Iste("gecmis");
+    }
+}

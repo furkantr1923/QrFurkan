@@ -1,0 +1,325 @@
+@page "/sonuc/{Id:long}"
+@page "/kayit/{Id:long}"
+@inject KayitDeposu Depo
+@inject TaramaServisi Tarama
+@inject GuvenlikServisi Guv
+@inject Ayarlar Ayar
+@inject Arayuz Ui
+@inject NavigationManager Nav
+
+<UstBar Baslik="@(_kayit?.Islem == Islemler.Tarama ? "Tarama sonucu" : "Kayıt")" AltBaslik="@_altBaslik" Geri="true">
+    <Sag>
+        @if (_kayit != null && _kayit.Id > 0)
+        {
+            <button class="ust-dugme @(_kayit.Favori ? "aktif" : "")" @onclick="FavoriDegistir" aria-label="Favori"><Ikon Ad="yildiz" Dolu="_kayit.Favori" /></button>
+        }
+    </Sag>
+</UstBar>
+
+<div class="icerik">
+    @if (_yukleniyor)
+    {
+        <Iskelet Adet="4" Yukseklik="90" />
+    }
+    else if (_kayit == null || _icerik == null)
+    {
+        <Bos Simge="uyari" Baslik="Kayıt bulunamadı" Metin="Silinmiş veya geçmişe kaydedilmemiş olabilir.">
+            <a class="dugme" href="gecmis">Geçmişe git</a>
+        </Bos>
+    }
+    else
+    {
+        if (_guv != null && _kayit.Islem == Islemler.Tarama)
+        {
+            <div class="guv @_guv.Durum kart" style="margin-bottom:12px">
+                <div class="esnek" style="gap:10px">
+                    <Ikon Ad="@(_guv.Durum == GuvenlikDurumu.Guvenli ? "kalkan-tik" : _guv.Durum == GuvenlikDurumu.KontrolEdilemedi ? "kalkan" : "uyari")" Boyut="26" />
+                    <div class="buyu"><b>@_guv.Etiket</b><div class="kucuk soluk">@_guv.Ozet</div></div>
+                    <GuvenlikRozeti Durum="@_guv.Durum.ToString()" />
+                </div>
+                @if (_guv.Bulgular.Count > 0)
+                {
+                    <div style="margin-top:12px">
+                        @foreach (var b in _guv.Bulgular)
+                        {
+                            <div class="bulgu @b.Seviye"><div><b class="kucuk">@b.Baslik</b><div class="kucuk soluk">@b.Aciklama</div></div></div>
+                        }
+                    </div>
+                }
+                @if (_guv.CevrimiciNot != null)
+                {
+                    <p class="kucuk soluk" style="margin:6px 0 0">ℹ️ @_guv.CevrimiciNot</p>
+                }
+                @if (_icerik.Url != null && _icerik.Url.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+                {
+                    <button class="dugme ikincil kucuk" style="margin-top:10px" disabled="@_yonKontrol" @onclick="YonlendirmeKontrol">
+                        @if (_yonKontrol)
+                        {
+                            <span class="donen"></span>
+                        }
+                        Yönlendirmeleri kontrol et
+                    </button>
+                    if (_zincir != null)
+                    {
+                        <div class="kucuk mono" style="margin-top:8px;word-break:break-all">
+                            @for (var i = 0; i < _zincir.Count; i++)
+                            {
+                                <div>@(i + 1). @_zincir[i]</div>
+                            }
+                        </div>
+                    }
+                }
+            </div>
+        }
+
+        if (_svg != null)
+        {
+            <QrOnizleme Svg="@_svg" />
+        }
+
+        <div class="kart" style="margin-top:12px">
+            <div class="esnek" style="gap:10px;margin-bottom:10px">
+                <span class="tur-simge"><Ikon Ad="@Gorsel.TurIkonu(_kayit.Tur)" /></span>
+                <div class="buyu" style="min-width:0"><b class="kes" style="display:block">@_icerik.Baslik</b><span class="kucuk soluk">@Gorsel.TurAdi(_kayit.Tur) · @KodCozucu.FormatAdi(_kayit.Format)</span></div>
+            </div>
+            @foreach (var (etiket, deger) in _icerik.Alanlar)
+            {
+                <div class="ayar-satiri" style="align-items:flex-start"><div class="metin"><small>@etiket</small><b style="word-break:break-word;font-weight:600">@deger</b></div></div>
+            }
+            <details style="margin-top:8px">
+                <summary class="kucuk soluk">Ham içerik</summary>
+                <pre class="mono kucuk" style="white-space:pre-wrap;word-break:break-all;margin:8px 0 0">@_gosterilenHam</pre>
+            </details>
+        </div>
+
+        <div class="eylem-izgarasi" style="margin-top:12px">
+            @foreach (var e in _icerik.Eylemler)
+            {
+                var eylem = e;
+                <button class="eylem-karo" style="padding:12px" @onclick="() => Uygula(eylem)"><span class="simge" style="width:38px;height:38px"><Ikon Ad="@EylemIkon(eylem)" Boyut="18" /></span><b style="font-size:13.5px">@EylemAdi(eylem)</b></button>
+            }
+            @if (_svg != null)
+            {
+                <button class="eylem-karo" style="padding:12px" @onclick="() => _disaAcik = true"><span class="simge" style="width:38px;height:38px"><Ikon Ad="indir" Boyut="18" /></span><b style="font-size:13.5px">Görseli dışa aktar</b></button>
+            }
+            @if (_kayit.Islem == Islemler.QrOlusturma && _kayit.Id > 0)
+            {
+                <a class="eylem-karo" style="padding:12px" href="@($"studyo/{_kayit.Tur}?kayit={_kayit.Id}")"><span class="simge" style="width:38px;height:38px"><Ikon Ad="kalem" Boyut="18" /></span><b style="font-size:13.5px">Düzenle</b></a>
+            }
+            @if (_kayit.Islem == Islemler.Tarama)
+            {
+                <a class="eylem-karo" style="padding:12px" href="@($"studyo/Metin?icerik={Uri.EscapeDataString(_ham)}")"><span class="simge" style="width:38px;height:38px"><Ikon Ad="qr" Boyut="18" /></span><b style="font-size:13.5px">QR olarak yeniden oluştur</b></a>
+            }
+        </div>
+
+        if (_kayit.Id > 0)
+        {
+            <div class="kart" style="margin-top:12px">
+                <div class="kart-baslik">Düzenle</div>
+                <div class="alan"><label>Başlık</label><input class="girdi" @bind="_kayit.Baslik" @bind:after="Kaydet" maxlength="120" /></div>
+                <div class="alan"><label>Klasör</label>
+                    <select class="girdi" value="@(_kayit.KlasorId?.ToString() ?? "")" @onchange="KlasorDegisti">
+                        <option value="">Klasörsüz</option>
+                        @foreach (var k in _klasorler)
+                        {
+                            <option value="@k.Id">@k.Ad</option>
+                        }
+                    </select>
+                </div>
+                <div class="alan"><label>Etiketler (virgülle ayırın)</label><input class="girdi" @bind="_etiketMetni" @bind:after="EtiketKaydet" placeholder="iş, menü, etkinlik" /></div>
+                <div class="alan" style="margin-bottom:0"><label>Not</label><textarea class="girdi" @bind="_kayit.Not" @bind:after="Kaydet" maxlength="2000" placeholder="Bu kayıtla ilgili notunuz"></textarea></div>
+            </div>
+            <div class="kucuk soluk" style="margin:12px 4px">@Gorsel.IslemAdi(_kayit.Islem) · @_kayit.Kaynak · @_kayit.Tarih.ToLocalTime().ToString("dd MMMM yyyy HH:mm", S.Tr)</div>
+            <button class="dugme tehlike tam" @onclick="Sil"><Ikon Ad="cop" Boyut="18" /> Kaydı sil</button>
+        }
+        else
+        {
+            <div class="bilgi-kutu" style="margin-top:12px">Geçmişe kaydetme kapalı olduğu için bu sonuç kaydedilmedi.</div>
+        }
+    }
+</div>
+
+@if (_svg != null && _kayit != null)
+{
+    <DisaAktarPaneli @bind-Acik="_disaAcik" Svg="@_svg" Oran="@_oran" Ad="@_kayit.Baslik" Baslik="@_kayit.Baslik" AltBilgi="@S.Kisalt(_gosterilenHam, 200)" />
+}
+
+@code {
+    [Parameter] public long Id { get; set; }
+    private Kayit? _kayit;
+    private CozumlenmisIcerik? _icerik;
+    private GuvenlikSonucu? _guv;
+    private string? _svg, _altBaslik;
+    private string _ham = "", _gosterilenHam = "", _etiketMetni = "";
+    private double _oran = 1;
+    private bool _yukleniyor = true, _disaAcik, _yonKontrol;
+    private List<string>? _zincir;
+    private List<Klasor> _klasorler = new();
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _yukleniyor = true; _zincir = null;
+        try
+        {
+            if (Id == 0 && Tarama.GeciciSonuc is { } g)
+            {
+                _kayit = new Kayit { Islem = Islemler.Tarama, Format = g.Format, Icerik = g.Metin, Kaynak = g.Kaynak, Tarih = DateTime.UtcNow };
+                _ham = g.Metin; _guv = g.Guvenlik;
+            }
+            else
+            {
+                _kayit = await Depo.Getir(Id);
+                _ham = _kayit?.Icerik ?? "";
+                // Bu oturumda taranan kaydın tam (şifre maskesiz) içeriği bellekte olabilir.
+                if (_kayit != null && Tarama.GeciciSonuc is { } t && _kayit.Islem == Islemler.Tarama && TaramaServisi.WifiSifresiz(t.Metin) == _kayit.Icerik)
+                { _ham = t.Metin; _guv = t.Guvenlik; }
+                _klasorler = await Depo.Klasorler();
+            }
+            if (_kayit != null)
+            {
+                _icerik = IcerikCozumleyici.Coz(_ham, _kayit.Format);
+                if (_kayit.Tur == "") _kayit.Tur = _icerik.Tur.ToString();
+                if (_kayit.Baslik == "") _kayit.Baslik = _icerik.Baslik;
+                if (_guv == null && _kayit.Islem == Islemler.Tarama) _guv = CevrimdisiAnaliz.Analiz(_icerik);
+                _gosterilenHam = _icerik.Wifi != null ? TaramaServisi.WifiSifresiz(_ham) : _ham;
+                _etiketMetni = string.Join(", ", _kayit.EtiketListesi);
+                var gosterim = new Kayit { Id = _kayit.Id, Format = _kayit.Format, Icerik = _ham, TasarimJson = _kayit.TasarimJson };
+                _svg = Gorsel.Svg(gosterim);
+                _oran = Gorsel.BarkodTuruBul(_kayit.Format) is BarkodTuru bt && bt is not (BarkodTuru.Pdf417 or BarkodTuru.DataMatrix or BarkodTuru.Aztec) ? 0.4 : 1;
+                _altBaslik = _kayit.Tarih.ToLocalTime().ToString("dd MMM yyyy HH:mm", S.Tr);
+            }
+        }
+        catch (Exception e) { HataKaydi.Yaz("Kayıt detayı", e); Ui.Goster(HataMesaji.Olustur(e), "hata"); }
+        finally { _yukleniyor = false; }
+    }
+
+    private static string EylemAdi(Eylem e) => e switch
+    {
+        Eylem.WebdeAc => "Tarayıcıda aç", Eylem.Kopyala => "Kopyala", Eylem.Ara => "Ara", Eylem.EpostaGonder => "E-posta gönder",
+        Eylem.SmsOlustur => "SMS yaz", Eylem.WifiBaglan => "Wi-Fi'a bağlan", Eylem.RehbereEkle => "Rehbere ekle", Eylem.HaritadaAc => "Haritada aç",
+        Eylem.TakvimeEkle => "Takvime ekle", Eylem.Paylas => "Paylaş", Eylem.WebdeAra => "Web'de ara", Eylem.WhatsAppAc => "WhatsApp'ta aç", _ => e.ToString()
+    };
+
+    private static string EylemIkon(Eylem e) => e switch
+    {
+        Eylem.WebdeAc => "link", Eylem.Kopyala => "kopyala", Eylem.Ara => "telefon", Eylem.EpostaGonder => "eposta", Eylem.SmsOlustur => "sms",
+        Eylem.WifiBaglan => "wifi", Eylem.RehbereEkle => "kisi", Eylem.HaritadaAc => "harita", Eylem.TakvimeEkle => "takvim", Eylem.Paylas => "paylas",
+        Eylem.WebdeAra => "ara", Eylem.WhatsAppAc => "mesaj", _ => "bilgi"
+    };
+
+    private async Task Uygula(Eylem e)
+    {
+        var c = _icerik!;
+        try
+        {
+            switch (e)
+            {
+                case Eylem.WebdeAc:
+                    await LinkAc(c.Url!);
+                    break;
+                case Eylem.Kopyala:
+                    await Clipboard.Default.SetTextAsync(c.Wifi?.Sifre ?? c.Metin ?? _ham);
+                    Ui.Goster(c.Wifi != null ? "Wi-Fi şifresi kopyalandı 📋" : "Kopyalandı 📋", "basari");
+                    break;
+                case Eylem.Ara:
+                    if (PhoneDialer.Default.IsSupported) PhoneDialer.Default.Open(c.Telefon!);
+                    else Ui.Goster("Bu cihaz arama yapamıyor.", "hata");
+                    break;
+                case Eylem.EpostaGonder:
+                    await Email.Default.ComposeAsync(new EmailMessage { To = new() { c.Eposta! }, Subject = c.Konu, Body = c.Metin });
+                    break;
+                case Eylem.SmsOlustur:
+                    await Sms.Default.ComposeAsync(new SmsMessage(c.Metin, c.Telefon));
+                    break;
+                case Eylem.WifiBaglan:
+                    Ui.Goster(await AndroidEylem.WifiBaglan(c.Wifi!), "bilgi");
+                    break;
+                case Eylem.RehbereEkle:
+                    AndroidEylem.RehbereEkle(c.Kisi!);
+                    break;
+                case Eylem.HaritadaAc:
+                    AndroidEylem.HaritadaAc(c.Konum!.Enlem, c.Konum.Boylam, c.Konum.Etiket);
+                    break;
+                case Eylem.TakvimeEkle:
+                    AndroidEylem.TakvimeEkle(c.Etkinlik!);
+                    break;
+                case Eylem.Paylas:
+                    await Share.Default.RequestAsync(new ShareTextRequest { Text = _gosterilenHam, Title = "QR FURKAN" });
+                    break;
+                case Eylem.WebdeAra:
+                    await LinkAc("https://duckduckgo.com/?q=" + Uri.EscapeDataString(_ham));
+                    break;
+                case Eylem.WhatsAppAc:
+                    await LinkAc(c.Url!);
+                    break;
+            }
+        }
+        catch (FeatureNotSupportedException) { Ui.Goster("Bu işlem cihazınızda desteklenmiyor.", "hata"); }
+        catch (Exception ex) { HataKaydi.Yaz("Eylem " + e, ex); Ui.Goster(HataMesaji.Olustur(ex), "hata"); }
+    }
+
+    private async Task LinkAc(string url)
+    {
+        var durum = _guv?.Durum ?? GuvenlikDurumu.KontrolEdilemedi;
+        if (durum == GuvenlikDurumu.Tehlikeli)
+        {
+            if (!await Ui.Onayla("⚠ Tehlikeli bağlantı", $"Bu bağlantı zararlı olarak işaretlendi:\n{url}\n\nAçmanız önerilmez.", "Yine de aç", "Vazgeç", tehlikeli: true)) return;
+        }
+        else if (durum == GuvenlikDurumu.Supheli || (Ayar.AcmadanOnceSor && _kayit?.Islem == Islemler.Tarama))
+        {
+            var ek = durum == GuvenlikDurumu.Supheli ? "\n\nŞüpheli bulgular var; adresi dikkatle kontrol edin." : durum == GuvenlikDurumu.KontrolEdilemedi ? "\n\nBu bağlantının güvenliği doğrulanamadı." : "";
+            if (!await Ui.Onayla("Bağlantı açılsın mı?", url + ek, "Aç", "Vazgeç", tehlikeli: durum == GuvenlikDurumu.Supheli)) return;
+        }
+        await Launcher.Default.OpenAsync(new Uri(url));
+    }
+
+    private async Task YonlendirmeKontrol()
+    {
+        if (!await Ui.Onayla("Yönlendirmeler kontrol edilsin mi?", "Bu işlem bağlantının adresine ağ isteği gönderir (sayfa açılmaz, içerik çalıştırılmaz). Sunucu isteği görebilir.", "Kontrol et")) return;
+        _yonKontrol = true;
+        try
+        {
+            var (s, zincir) = await Guv.YonlendirmeKontrol(_icerik!.Url!);
+            _zincir = zincir;
+            if (s.Durum > (_guv?.Durum ?? GuvenlikDurumu.KontrolEdilemedi) || _guv == null) _guv = s;
+        }
+        catch (Exception e) { Ui.Goster("Kontrol edilemedi: " + HataMesaji.Olustur(e), "hata"); }
+        finally { _yonKontrol = false; }
+    }
+
+    private async Task FavoriDegistir()
+    {
+        _kayit!.Favori = !_kayit.Favori;
+        await Depo.FavoriAyarla(new[] { _kayit.Id }, _kayit.Favori);
+        Ui.Goster(_kayit.Favori ? "Favorilere eklendi ⭐" : "Favorilerden çıkarıldı", "basari");
+    }
+
+    private async Task KlasorDegisti(ChangeEventArgs e)
+    {
+        long? k = long.TryParse(e.Value?.ToString(), out var v) ? v : null;
+        _kayit!.KlasorId = k;
+        await Depo.KlasoreTasi(new[] { _kayit.Id }, k);
+    }
+
+    private async Task EtiketKaydet()
+    {
+        _kayit!.Etiketler = KayitDeposu.EtiketNormal(_etiketMetni.Split(','));
+        _etiketMetni = string.Join(", ", _kayit.EtiketListesi);
+        await Kaydet();
+    }
+
+    private async Task Kaydet()
+    {
+        if (_kayit == null || _kayit.Id == 0) return;
+        if (string.IsNullOrWhiteSpace(_kayit.Baslik)) _kayit.Baslik = _icerik?.Baslik ?? "Kayıt";
+        await Depo.Guncelle(_kayit);
+    }
+
+    private async Task Sil()
+    {
+        if (!await Ui.Onayla("Kayıt silinsin mi?", "Bu işlem geri alınamaz.", "Sil", tehlikeli: true)) return;
+        await Depo.Sil(new[] { _kayit!.Id });
+        Ui.Goster("Kayıt silindi", "basari");
+        Nav.NavigateTo("gecmis", replace: true);
+    }
+}

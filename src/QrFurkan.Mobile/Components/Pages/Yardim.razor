@@ -1,0 +1,61 @@
+@page "/yardim"
+@inject Ayarlar Ayar
+
+<UstBar Baslik="Yardım ve rehber" Geri="true" />
+
+<div class="icerik">
+    <div class="cipler" style="margin-bottom:12px">
+        @foreach (var b in Bolumler)
+        {
+            var bolum = b;
+            <button class="cip @(_secili == bolum.Baslik ? "secili" : "")" @onclick="() => _secili = bolum.Baslik">@bolum.Simge @bolum.Baslik</button>
+        }
+    </div>
+    @foreach (var b in Bolumler.Where(x => x.Baslik == _secili))
+    {
+        <div class="kart">
+            @foreach (var (soru, cevap) in b.Maddeler)
+            {
+                <details style="padding:10px 0;border-bottom:1px solid var(--cam-kenar)">
+                    <summary style="font-weight:700;cursor:pointer">@soru</summary>
+                    <p class="soluk" style="margin:8px 0 0">@cevap</p>
+                </details>
+            }
+        </div>
+    }
+    <button class="dugme ikincil tam" style="margin-top:14px" @onclick="() => Ayar.TanitimGoruldu = false"><Ikon Ad="simsek" Boyut="18" /> Tanıtımı yeniden izle</button>
+</div>
+
+@code {
+    private string _secili = "Tarama";
+    private sealed record Bolum(string Simge, string Baslik, (string, string)[] Maddeler);
+    private static readonly Bolum[] Bolumler =
+    {
+        new("📷", "Tarama", new[]
+        {
+            ("Kod okunmuyor, ne yapmalıyım?", "Kodu ekranın ortasına alın, 15–30 cm uzaklıkta tutun, karanlıkta flaşı açın. Yansıma varsa telefonu hafifçe eğin. Çok küçük kodlarda yakınlaştırma çubuğunu kullanın."),
+            ("Hangi biçimler destekleniyor?", "QR; EAN-13/8, UPC-A/E, Code 128/39/93, ITF, Codabar, PDF417, Data Matrix ve Aztec."),
+            ("Galeriden birden fazla kod çıktı", "Görselde birden fazla kod varsa listeden açmak istediğinizi seçebilir veya hepsini geçmişe kaydedebilirsiniz."),
+            ("Başka uygulamadan görsel gönderebilir miyim?", "Evet. Galeri veya tarayıcıda görseli Paylaş › QR FURKAN ile gönderin.")
+        }),
+        new("🎨", "Oluşturma", new[]
+        {
+            ("Tasarladığım QR okunacak mı?", "Okunabilirlik puanı kontrast, desen, logo ve kenar boşluğunu değerlendirir. Kesin sonuç için 'Gerçek okuma testi'ni kullanın; yine de baskıdan önce farklı telefonlarla deneyin."),
+            ("Logo ekleyebilir miyim?", "Yalnızca QR FURKAN logosu eklenebilir. Logo eklendiğinde hata düzeltme otomatik olarak H (%30) seviyesine çıkar."),
+            ("Toplu üretim nasıl çalışır?", "Her satıra bir içerik yazın veya CSV/Excel yükleyin. Geçersiz satırlar atlanır ve ZIP içindeki hata_raporu.csv dosyasında listelenir."),
+            ("Barkod 'kontrol basamağı hatalı' diyor", "EAN/UPC/ITF-14'te son hane hesaplanır. Kontrol basamağını yazmazsanız uygulama otomatik ekler; yazarsanız doğrular.")
+        }),
+        new("🛡️", "Güvenlik", new[]
+        {
+            ("'Kontrol edilemedi' ne demek?", "Çevrimiçi kontrol kapalı, anahtar yok veya internet yoksa bağlantı yalnızca çevrimdışı kurallarla incelenir. Bu durum güvenli olduğu anlamına gelmez."),
+            ("Şüpheli uyarısı aldım", "Bağlantıyı açmayın veya adresi dikkatle kontrol edin. Kısaltılmış bağlantılarda 'Yönlendirmeleri kontrol et' ile son adresi görebilirsiniz."),
+            ("Wi-Fi şifrem nerede saklanıyor?", "Varsayılan olarak hiçbir yerde. Geçmişe maskelenmiş olarak yazılır. Ayarlardan açıkça izin verirseniz yalnızca bu cihazda saklanır.")
+        }),
+        new("💾", "Veri", new[]
+        {
+            ("Verilerim nerede?", "Yalnızca telefonunuzdaki yerel veritabanında. Hesap, bulut senkronizasyonu, reklam veya analitik yoktur."),
+            ("Telefon değiştireceğim", "Ayarlar › Yedekleme'den şifreli yedek alın, dosyayı yeni telefona taşıyıp 'Geri yükle' ile açın."),
+            ("PIN'imi unuttum", "Güvenlik nedeniyle PIN geri getirilemez. Kilit ekranındaki 'PIN'imi unuttum' seçeneği verileri silerek kilidi kaldırır; ardından yedeğinizi yükleyebilirsiniz.")
+        })
+    };
+}

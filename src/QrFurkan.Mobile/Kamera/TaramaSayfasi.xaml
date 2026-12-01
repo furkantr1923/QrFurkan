@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<!-- Yerel (native) kamera tarama ekranı: ML Kit canlı algılama + neon çerçeve, hareketli tarama çizgisi, flaş, yakınlaştırma, sürekli/çoklu mod -->
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:scanner="clr-namespace:BarcodeScanning;assembly=BarcodeScanning.Native.Maui"
+             x:Class="QrFurkan.Mobile.Kamera.TaramaSayfasi"
+             BackgroundColor="Black">
+    <Grid>
+        <scanner:CameraView x:Name="Kamera" OnDetectionFinished="Kamera_OnDetectionFinished" />
+
+        <!-- Karartma + tarama penceresi -->
+        <Grid RowDefinitions="*,Auto,*" ColumnDefinitions="*,Auto,*" InputTransparent="True">
+            <BoxView Grid.Row="0" Grid.ColumnSpan="3" Color="#A6070B16" />
+            <BoxView Grid.Row="2" Grid.ColumnSpan="3" Color="#A6070B16" />
+            <BoxView Grid.Row="1" Grid.Column="0" Color="#A6070B16" />
+            <BoxView Grid.Row="1" Grid.Column="2" Color="#A6070B16" />
+            <Grid x:Name="Pencere" Grid.Row="1" Grid.Column="1" WidthRequest="260" HeightRequest="260">
+                <Path Data="M0,46 L0,14 Q0,0 14,0 L46,0" Stroke="#22E4FF" StrokeThickness="5" StrokeLineCap="Round" HorizontalOptions="Start" VerticalOptions="Start" />
+                <Path Data="M0,0 L32,0 Q46,0 46,14 L46,46" Stroke="#8B5CFF" StrokeThickness="5" StrokeLineCap="Round" HorizontalOptions="End" VerticalOptions="Start" />
+                <Path Data="M0,0 L0,32 Q0,46 14,46 L46,46" Stroke="#8B5CFF" StrokeThickness="5" StrokeLineCap="Round" HorizontalOptions="Start" VerticalOptions="End" />
+                <Path Data="M46,0 L46,32 Q46,46 32,46 L0,46" Stroke="#FF3DCB" StrokeThickness="5" StrokeLineCap="Round" HorizontalOptions="End" VerticalOptions="End" />
+                <BoxView x:Name="Cizgi" HeightRequest="3" VerticalOptions="Start" Margin="14,10" CornerRadius="2" Opacity="0.95">
+                    <BoxView.Background>
+                        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
+                            <GradientStop Color="#0022E4FF" Offset="0" />
+                            <GradientStop Color="#22E4FF" Offset="0.3" />
+                            <GradientStop Color="#FF3DCB" Offset="0.7" />
+                            <GradientStop Color="#00FF3DCB" Offset="1" />
+                        </LinearGradientBrush>
+                    </BoxView.Background>
+                </BoxView>
+            </Grid>
+        </Grid>
+
+        <!-- Üst çubuk -->
+        <Grid VerticalOptions="Start" Padding="16,40,16,0" ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="10">
+            <Button x:Name="KapatDugmesi" Text="✕" FontSize="20" WidthRequest="48" HeightRequest="48" CornerRadius="16" BackgroundColor="#33FFFFFF" TextColor="White" Clicked="Kapat_Clicked" />
+            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center">
+                <Label Text="QR / Barkod tara" TextColor="White" FontAttributes="Bold" FontSize="17" />
+                <Label x:Name="DurumEtiketi" Text="Kodu çerçeveye hizalayın" TextColor="#B8C4DA" FontSize="12" />
+            </VerticalStackLayout>
+            <Button Grid.Column="2" x:Name="FlasDugmesi" Text="⚡" FontSize="20" WidthRequest="48" HeightRequest="48" CornerRadius="16" BackgroundColor="#33FFFFFF" TextColor="White" Clicked="Flas_Clicked" />
+            <Button Grid.Column="3" Text="🖼" FontSize="20" WidthRequest="48" HeightRequest="48" CornerRadius="16" BackgroundColor="#33FFFFFF" TextColor="White" Clicked="Galeri_Clicked" />
+        </Grid>
+
+        <!-- Alt panel -->
+        <Border VerticalOptions="End" Margin="12,0,12,24" Padding="16,12" StrokeThickness="1" Stroke="#3322E4FF" BackgroundColor="#CC0D1326">
+            <Border.StrokeShape><RoundRectangle CornerRadius="22" /></Border.StrokeShape>
+            <VerticalStackLayout Spacing="10">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                    <Label Text="🔍" VerticalOptions="Center" TextColor="White" />
+                    <Slider Grid.Column="1" x:Name="Yakinlastirma" Minimum="1" Maximum="5" Value="1" MinimumTrackColor="#22E4FF" MaximumTrackColor="#334A5878" ThumbColor="#FF3DCB" ValueChanged="Yakinlastirma_ValueChanged" />
+                    <Label Grid.Column="2" x:Name="ZoomEtiketi" Text="1.0×" TextColor="White" VerticalOptions="Center" FontAttributes="Bold" />
+                </Grid>
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                    <VerticalStackLayout VerticalOptions="Center">
+                        <Label Text="Sürekli tarama" TextColor="White" FontAttributes="Bold" FontSize="13" />
+                        <Label x:Name="SayacEtiketi" Text="Her kod kaydedilir, ekran açık kalır" TextColor="#8A97AB" FontSize="11" />
+                    </VerticalStackLayout>
+                    <Switch Grid.Column="1" x:Name="SurekliAnahtari" OnColor="#8B5CFF" ThumbColor="White" Toggled="Surekli_Toggled" />
+                    <Button Grid.Column="2" Text="Geçmiş" FontSize="13" HeightRequest="40" CornerRadius="14" BackgroundColor="#3322E4FF" TextColor="#22E4FF" Clicked="Gecmis_Clicked" />
+                </Grid>
+                <Label x:Name="FormatEtiketi" Text="" TextColor="#22E4FF" FontSize="12" HorizontalTextAlignment="Center" IsVisible="False" />
+                <VerticalStackLayout x:Name="SonucListesi" Spacing="4" IsVisible="False" />
+            </VerticalStackLayout>
+        </Border>
+
+        <!-- Birden fazla kod algılandığında seçim katmanı -->
+        <Grid x:Name="SecimKatmani" IsVisible="False" BackgroundColor="#E6070B16" Padding="20,80,20,40">
+            <Border Padding="16" Stroke="#558B5CFF" StrokeThickness="1" BackgroundColor="#111830" VerticalOptions="Center">
+                <Border.StrokeShape><RoundRectangle CornerRadius="22" /></Border.StrokeShape>
+                <VerticalStackLayout Spacing="10">
+                    <Label x:Name="SecimBasligi" Text="Birden fazla kod bulundu" TextColor="White" FontSize="17" FontAttributes="Bold" />
+                    <VerticalStackLayout x:Name="SecimListesi" Spacing="8" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <Button Text="Hepsini kaydet" BackgroundColor="#8B5CFF" TextColor="White" CornerRadius="14" Clicked="HepsiniKaydet_Clicked" />
+                        <Button Grid.Column="1" Text="Taramaya dön" BackgroundColor="#22FFFFFF" TextColor="White" CornerRadius="14" Clicked="Devam_Clicked" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
+    </Grid>
+</ContentPage>

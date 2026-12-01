@@ -1,0 +1,136 @@
+@implements IDisposable
+@inject KayitDeposu Depo
+@inject Arayuz Ui
+
+@if (_secim.Count > 0)
+{
+    <div class="kart esnek" style="position:sticky;top:calc(70px + env(safe-area-inset-top));z-index:20;gap:6px;padding:8px 10px;margin-bottom:10px">
+        <button class="ust-dugme" style="width:36px;height:36px" @onclick="() => _secim.Clear()" aria-label="Seçimi kaldır"><Ikon Ad="kapat" Boyut="16" /></button>
+        <b class="buyu">@_secim.Count seçili</b>
+        <button class="ust-dugme" style="width:36px;height:36px" @onclick="HepsiniSec" aria-label="Tümünü seç"><Ikon Ad="sec" Boyut="16" /></button>
+        <button class="ust-dugme" style="width:36px;height:36px" @onclick="() => TopluFavori(true)" aria-label="Favorilere ekle"><Ikon Ad="yildiz" Boyut="16" /></button>
+        <button class="ust-dugme" style="width:36px;height:36px" @onclick="() => _klasorAcik = true" aria-label="Klasöre taşı"><Ikon Ad="klasor" Boyut="16" /></button>
+        <button class="ust-dugme" style="width:36px;height:36px" @onclick="TopluPaylas" aria-label="Dışa aktar"><Ikon Ad="paylas" Boyut="16" /></button>
+        <button class="ust-dugme" style="width:36px;height:36px;color:var(--tehlikeli)" @onclick="TopluSil" aria-label="Sil"><Ikon Ad="cop" Boyut="16" /></button>
+    </div>
+}
+
+@if (_liste == null)
+{
+    <Iskelet Adet="6" />
+}
+else if (_liste.Count == 0)
+{
+    <Bos Simge="@BosSimge" Baslik="@BosBaslik" Metin="@BosMetin" />
+}
+else
+{
+    <div class="kucuk soluk" style="margin:0 4px 6px">@_toplam kayıt · Uzun basmak yerine soldaki simgeye dokunarak seçin</div>
+    <div class="kart" style="padding:4px 8px">
+        @foreach (var k in _liste)
+        {
+            <div class="esnek" @key="k.Id" style="gap:0">
+                <button class="ust-dugme" style="width:30px;height:30px;border-radius:9px;flex:none;margin-right:2px;@(_secim.Contains(k.Id) ? "background:var(--grad);color:#fff" : "opacity:.55")" @onclick="() => Sec(k)" aria-label="Seç"><Ikon Ad="tik" Boyut="14" /></button>
+                <div class="buyu" style="min-width:0"><KayitSatiri Kayit="k" SecimModu="@(_secim.Count > 0)" Secili="@_secim.Contains(k.Id)" SecimDegisti="Sec" /></div>
+            </div>
+        }
+    </div>
+    if (_liste.Count < _toplam)
+    {
+        <button class="dugme ikincil tam" style="margin-top:12px" disabled="@_yukleniyor" @onclick="DahaFazla">Daha fazla yükle (@(_toplam - _liste.Count))</button>
+    }
+}
+
+<AltSayfa @bind-Acik="_klasorAcik" Baslik="Klasöre taşı">
+    <p class="kucuk soluk">Seçilen kayıtlar favorilere eklenir ve klasöre taşınır.</p>
+    <button class="menu-satiri" @onclick="() => Tasi(null)"><span class="simge"><Ikon Ad="yildiz" Boyut="16" /></span><span class="buyu">Klasörsüz favori</span></button>
+    @foreach (var kl in _klasorler)
+    {
+        var klasor = kl;
+        <button class="menu-satiri" @onclick="() => Tasi(klasor.Id)"><span class="simge" style="color:@klasor.Renk"><Ikon Ad="klasor" Boyut="16" /></span><span class="buyu">@klasor.Ad</span></button>
+    }
+</AltSayfa>
+
+@code {
+    [Parameter] public KayitFiltresi Filtre { get; set; } = new();
+    [Parameter] public string BosSimge { get; set; } = "gecmis";
+    [Parameter] public string BosBaslik { get; set; } = "Kayıt yok";
+    [Parameter] public string? BosMetin { get; set; }
+
+    private const int Sayfa = 40;
+    private List<Kayit>? _liste;
+    private int _toplam;
+    private bool _yukleniyor, _klasorAcik;
+    private readonly HashSet<long> _secim = new();
+    private List<Klasor> _klasorler = new();
+    private KayitFiltresi? _sonFiltre;
+
+    protected override void OnInitialized() => Depo.KayitlarDegisti += Yenile;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_sonFiltre == Filtre) return;   // record eşitliği: filtre değişmediyse yeniden yükleme
+        _sonFiltre = Filtre;
+        _secim.Clear();
+        await Yukle(sifirla: true);
+        _klasorler = await Depo.Klasorler();
+    }
+
+    private async Task Yukle(bool sifirla)
+    {
+        _yukleniyor = true;
+        try
+        {
+            var atla = sifirla ? 0 : _liste?.Count ?? 0;
+            var al = sifirla ? Math.Max(Sayfa, _liste?.Count ?? 0) : Sayfa;
+            var (l, t) = await Depo.Listele(Filtre, atla, al);
+            _toplam = t;
+            if (sifirla || _liste == null) _liste = l; else _liste.AddRange(l);
+        }
+        catch (Exception e) { HataKaydi.Yaz("Kayıt listesi", e); Ui.Goster(HataMesaji.Olustur(e), "hata"); _liste ??= new(); }
+        finally { _yukleniyor = false; }
+    }
+
+    private Task DahaFazla() => Yukle(sifirla: false);
+    private void Yenile() => _ = InvokeAsync(async () => { await Yukle(sifirla: true); _secim.IntersectWith(_liste!.Select(x => x.Id)); StateHasChanged(); });
+    private void Sec(Kayit k) { if (!_secim.Remove(k.Id)) _secim.Add(k.Id); }
+
+    private async Task HepsiniSec()
+    {
+        var idler = await Depo.Idler(Filtre);
+        if (_secim.Count == idler.Count) _secim.Clear(); else _secim.UnionWith(idler);
+    }
+
+    private async Task TopluFavori(bool f) { await Depo.FavoriAyarla(_secim.ToList(), f); Ui.Goster($"{_secim.Count} kayıt favorilere eklendi ⭐", "basari"); _secim.Clear(); }
+
+    private async Task Tasi(long? klasor)
+    {
+        await Depo.FavoriAyarla(_secim.ToList(), true, klasor);
+        _klasorAcik = false;
+        Ui.Goster("Taşındı 📁", "basari");
+        _secim.Clear();
+    }
+
+    private async Task TopluSil()
+    {
+        if (!await Ui.Onayla("Seçilenler silinsin mi?", $"{_secim.Count} kayıt kalıcı olarak silinecek.", "Sil", tehlikeli: true)) return;
+        await Depo.Sil(_secim.ToList());
+        Ui.Goster("Silindi", "basari");
+        _secim.Clear();
+    }
+
+    /// <summary>Seçilen kayıtları CSV olarak paylaşır (Wi-Fi şifreleri maskeli kalır).</summary>
+    private async Task TopluPaylas()
+    {
+        var sb = new System.Text.StringBuilder("Tarih;Islem;Tur;Format;Baslik;Icerik;Guvenlik;Etiketler;Not\r\n");
+        static string H(string? s) => "\"" + (s ?? "").Replace("\"", "\"\"") + "\"";
+        foreach (var id in _secim)
+            if (await Depo.Getir(id) is { } k)
+                sb.Append(string.Join(";", H(k.Tarih.ToLocalTime().ToString("yyyy-MM-dd HH:mm", S.Inv)), H(k.Islem), H(k.Tur), H(k.Format), H(k.Baslik),
+                    H(k.Icerik), H(k.Guvenlik), H(string.Join(",", k.EtiketListesi)), H(k.Not))).Append("\r\n");
+        var bom = new byte[] { 0xEF, 0xBB, 0xBF };
+        await DisariServisi.Paylas(bom.Concat(System.Text.Encoding.UTF8.GetBytes(sb.ToString())).ToArray(), $"QRFURKAN_Kayitlar_{DateTime.Now:yyyyMMdd_HHmm}.csv", "text/csv");
+    }
+
+    public void Dispose() => Depo.KayitlarDegisti -= Yenile;
+}

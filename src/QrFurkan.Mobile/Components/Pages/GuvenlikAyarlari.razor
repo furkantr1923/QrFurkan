@@ -1,0 +1,119 @@
+@page "/guvenlik"
+@inject Ayarlar Ayar
+@inject GuvenlikServisi Guv
+@inject KilitServisi Kilit
+@inject Arayuz Ui
+
+<UstBar Baslik="Güvenlik ve kilit" Geri="true" />
+
+<div class="icerik">
+    <div class="bilgi-kutu">
+        🛡️ Taranan bağlantılar önce <b>çevrimdışı</b> analiz edilir (kısaltıcılar, şüpheli uzantılar, IP adresleri, taklit alan adları, oltalama kelimeleri…).
+        Bu analiz kesin koruma <b>değildir</b>. Kontrol edilemeyen bir bağlantı hiçbir zaman "güvenli" diye gösterilmez.
+    </div>
+
+    <div class="kart">
+        <div class="kart-baslik">Bağlantı analizi</div>
+        <div class="ayar-satiri"><div class="metin"><b>Açmadan önce sor</b><small>Taranan bağlantılar onayınız olmadan açılmaz</small></div><Anahtar Deger="Ayar.AcmadanOnceSor" DegerChanged="v => Ayar.AcmadanOnceSor = v" /></div>
+        <div class="ayar-satiri"><div class="metin"><b>Tehlike bildirimi</b><small>Zararlı işaretlenen içerikte bildirim göster</small></div><Anahtar Deger="Ayar.GuvenlikBildirimi" DegerChanged="BildirimDegisti" /></div>
+        <div class="ayar-satiri"><div class="metin"><b>Çevrimiçi kontrol (Google Safe Browsing)</b><small>Bağlantı adresi Google'a gönderilir. Kendi API anahtarınız gerekir.</small></div><Anahtar Deger="Ayar.CevrimiciGuvenlik" DegerChanged="CevrimiciDegisti" /></div>
+        @if (Ayar.CevrimiciGuvenlik)
+        {
+            <div class="alan" style="margin-top:12px"><label>Safe Browsing API anahtarı @(_anahtarVar ? "✅ kayıtlı" : "")</label>
+                <div class="esnek" style="gap:8px">
+                    <input class="girdi buyu mono" type="password" autocomplete="off" @bind="_anahtar" placeholder="@(_anahtarVar ? "••••••••  (değiştirmek için yeni anahtar girin)" : "AIza…")" />
+                    <button class="dugme kucuk" @onclick="AnahtarKaydet">Kaydet</button>
+                </div>
+                <small class="soluk">Anahtar yalnızca cihazın güvenli deposunda (Android Keystore) saklanır; kodda, günlükte veya yedekte yer almaz. Google Cloud Console › Safe Browsing API'den ücretsiz alınabilir.</small>
+            </div>
+            if (_anahtarVar)
+            {
+                <button class="dugme hayalet kucuk" style="color:var(--tehlikeli)" @onclick="AnahtarSil">Anahtarı sil</button>
+            }
+        }
+    </div>
+
+    <div class="kart" style="margin-top:14px">
+        <div class="kart-baslik">Uygulama kilidi</div>
+        <div class="ayar-satiri"><div class="metin"><b>PIN kilidi</b><small>@(Ayar.PinAktif ? $"{Kilit.PinUzunlugu} haneli PIN etkin" : "Uygulama açılırken PIN sorar")</small></div><Anahtar Deger="Ayar.PinAktif" DegerChanged="PinDegisti" /></div>
+        @if (Ayar.PinAktif)
+        {
+            <div class="alan" style="margin-top:12px"><label>Otomatik kilit</label>
+                <select class="girdi" value="@Ayar.OtoKilitDakika" @onchange="e => Ayar.OtoKilitDakika = int.Parse(e.Value!.ToString()!)">
+                    <option value="0">Arka plana geçince hemen</option><option value="1">1 dakika sonra</option><option value="5">5 dakika sonra</option><option value="15">15 dakika sonra</option>
+                </select>
+            </div>
+            <div class="izgara-2">
+                <button class="dugme ikincil" @onclick="() => PinBaslat()">PIN'i değiştir</button>
+                <button class="dugme ikincil" @onclick="Kilit.SimdiKilitle">Şimdi kilitle</button>
+            </div>
+        }
+        <p class="kucuk soluk">PIN, tuzlanmış PBKDF2 özeti olarak güvenli depoda saklanır; düz metin hiçbir yerde tutulmaz. 5 hatalı denemeden sonra bekleme süresi uygulanır.</p>
+    </div>
+</div>
+
+<AltSayfa Acik="_pinAdim > 0" AcikChanged="v => { if (!v) _pinAdim = 0; }" Baslik="@(_pinAdim == 1 ? "Yeni PIN" : "PIN'i tekrar girin")">
+    <p class="kucuk soluk">4–8 haneli bir PIN girin. Tüm haneleri aynı olan PIN (ör. 1111) kabul edilmez.</p>
+    <input class="girdi mono" style="font-size:22px;letter-spacing:.4em;text-align:center" type="password" inputmode="numeric" maxlength="8" @bind="_pinGirdi" @key="_pinAdim" />
+    @if (_pinHata != null)
+    {
+        <div class="hata-kutu" style="margin-top:10px">@_pinHata</div>
+    }
+    <button class="dugme tam" style="margin-top:12px" @onclick="PinIleri">@(_pinAdim == 1 ? "Devam" : "PIN'i kaydet")</button>
+</AltSayfa>
+
+@code {
+    private string _anahtar = "", _pinGirdi = "", _ilkPin = "";
+    private string? _pinHata;
+    private bool _anahtarVar;
+    private int _pinAdim;
+
+    protected override async Task OnInitializedAsync() => _anahtarVar = await Guv.AnahtarVar();
+
+    private async Task CevrimiciDegisti(bool v)
+    {
+        if (v && !await Ui.Onayla("Çevrimiçi kontrol açılsın mı?", "Taradığınız bağlantıların adresleri kontrol için Google Safe Browsing'e gönderilir. Bu, Google'ın gizlilik koşullarına tabidir.", "Aç")) return;
+        Ayar.CevrimiciGuvenlik = v;
+    }
+
+    private async Task BildirimDegisti(bool v)
+    {
+        if (v && DeviceInfo.Version.Major >= 13 && await Permissions.RequestAsync<Permissions.PostNotifications>() != PermissionStatus.Granted)
+            Ui.Goster("Bildirim izni verilmedi; uyarılar yalnızca uygulama içinde gösterilir.", "bilgi");
+        Ayar.GuvenlikBildirimi = v;
+    }
+
+    private async Task AnahtarKaydet()
+    {
+        var a = _anahtar.Trim();
+        if (a.Length < 20 || a.Any(char.IsWhiteSpace)) { Ui.Goster("Geçerli bir API anahtarı girin.", "hata"); return; }
+        await Guv.AnahtarKaydet(a);
+        _anahtar = ""; _anahtarVar = true;
+        Ui.Goster("Anahtar güvenli depoya kaydedildi 🔐", "basari");
+    }
+
+    private async Task AnahtarSil() { await Guv.AnahtarKaydet(null); _anahtarVar = false; Ui.Goster("Anahtar silindi", "basari"); }
+
+    private async Task PinDegisti(bool v)
+    {
+        if (v) { PinBaslat(); return; }
+        if (await Ui.Onayla("PIN kilidi kapatılsın mı?", "Uygulama artık PIN sormayacak.", "Kapat")) { Kilit.PinKaldir(); Ui.Goster("PIN kilidi kapatıldı", "basari"); }
+    }
+
+    private void PinBaslat() { _pinAdim = 1; _pinGirdi = _ilkPin = ""; _pinHata = null; }
+
+    private async Task PinIleri()
+    {
+        _pinHata = null;
+        if (_pinAdim == 1)
+        {
+            if (!KilitServisi.Gecerli(_pinGirdi)) { _pinHata = "PIN 4–8 rakam olmalı ve tüm haneleri aynı olmamalı."; return; }
+            _ilkPin = _pinGirdi; _pinGirdi = ""; _pinAdim = 2;
+            return;
+        }
+        if (_pinGirdi != _ilkPin) { _pinHata = "PIN'ler eşleşmiyor. Baştan deneyin."; _pinAdim = 1; _pinGirdi = _ilkPin = ""; return; }
+        await Kilit.PinAyarla(_pinGirdi);
+        _pinAdim = 0; _pinGirdi = _ilkPin = "";
+        Ui.Goster("PIN kilidi etkin 🔒", "basari");
+    }
+}

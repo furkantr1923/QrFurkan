@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="tara" android:enabled="true" android:icon="@drawable/qf_kisayol_tara"
+              android:shortcutShortLabel="@string/kisayol_tara" android:shortcutLongLabel="@string/kisayol_tara_uzun">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.furkan.qrfurkan" android:targetClass="com.furkan.qrfurkan.MainActivity">
+            <extra android:name="qf_eylem" android:value="tara" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="olustur" android:enabled="true" android:icon="@drawable/qf_kisayol_olustur"
+              android:shortcutShortLabel="@string/kisayol_olustur" android:shortcutLongLabel="@string/kisayol_olustur_uzun">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.furkan.qrfurkan" android:targetClass="com.furkan.qrfurkan.MainActivity">
+            <extra android:name="qf_eylem" android:value="olustur" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="gecmis" android:enabled="true" android:icon="@drawable/qf_kisayol_gecmis"
+              android:shortcutShortLabel="@string/kisayol_gecmis" android:shortcutLongLabel="@string/kisayol_gecmis_uzun">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="com.furkan.qrfurkan" android:targetClass="com.furkan.qrfurkan.MainActivity">
+            <extra android:name="qf_eylem" android:value="gecmis" />
+        </intent>
+    </shortcut>
+</shortcuts>

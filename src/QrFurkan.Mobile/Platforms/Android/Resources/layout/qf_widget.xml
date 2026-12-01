@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:padding="12dp" android:background="@drawable/qf_widget_arka">
+
+    <TextView android:id="@+id/qf_w_baslik" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="QR FURKAN" android:textColor="#22E4FF" android:textStyle="bold" android:textSize="13sp" android:letterSpacing="0.15" />
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:layout_marginTop="8dp">
+        <TextView android:id="@+id/qf_w_tara" android:layout_width="0dp" android:layout_weight="1" android:layout_height="44dp"
+            android:gravity="center" android:text="⌁ Tara" android:textColor="#FFFFFF" android:textStyle="bold" android:background="@drawable/qf_widget_dugme" android:layout_marginEnd="6dp" />
+        <TextView android:id="@+id/qf_w_olustur" android:layout_width="0dp" android:layout_weight="1" android:layout_height="44dp"
+            android:gravity="center" android:text="✦ Oluştur" android:textColor="#FFFFFF" android:textStyle="bold" android:background="@drawable/qf_widget_dugme" android:layout_marginEnd="6dp" />
+        <TextView android:id="@+id/qf_w_favori" android:layout_width="0dp" android:layout_weight="1" android:layout_height="44dp"
+            android:gravity="center" android:text="★ Favori" android:textColor="#FFFFFF" android:textStyle="bold" android:background="@drawable/qf_widget_dugme" />
+    </LinearLayout>
+
+    <TextView android:id="@+id/qf_w_son1" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+        android:textColor="#C9D3E6" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:text="Son işlemler yükleniyor…" />
+    <TextView android:id="@+id/qf_w_son2" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp"
+        android:textColor="#C9D3E6" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
+    <TextView android:id="@+id/qf_w_son3" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3dp"
+        android:textColor="#C9D3E6" android:textSize="12sp" android:maxLines="1" android:ellipsize="end" android:visibility="gone" />
+</LinearLayout>

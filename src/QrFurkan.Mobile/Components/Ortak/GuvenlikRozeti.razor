@@ -1,0 +1,15 @@
+<span class="guv @Durum">
+    <Ikon Ad="@(Durum == "Guvenli" ? "kalkan-tik" : Durum == "KontrolEdilemedi" ? "kalkan" : "uyari")" Boyut="14" Kalinlik="2.2" />
+    @Etiket
+</span>
+
+@code {
+    [Parameter] public string Durum { get; set; } = "KontrolEdilemedi";
+    private string Etiket => Durum switch
+    {
+        "Guvenli" => "Bilinen tehdit yok",
+        "Supheli" => "Şüpheli",
+        "Tehlikeli" => "Tehlikeli",
+        _ => "Kontrol edilemedi"
+    };
+}

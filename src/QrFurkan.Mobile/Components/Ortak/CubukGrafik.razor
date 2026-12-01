@@ -1,0 +1,15 @@
+@* CSS tabanlı animasyonlu çubuk grafik *@
+<div class="cubuk-grafik">
+    @{ var max = Math.Max(1, Veriler.Count == 0 ? 1 : Veriler.Max(v => v.Sayi)); }
+    @foreach (var (etiket, sayi) in Veriler)
+    {
+        <div class="sutun">
+            <i style="height:@(Math.Max(3, sayi * 100 / max))%"><b>@(sayi > 0 ? sayi.ToString() : "")</b></i>
+            <span>@etiket</span>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public IReadOnlyList<(string Etiket, int Sayi)> Veriler { get; set; } = Array.Empty<(string, int)>();
+}

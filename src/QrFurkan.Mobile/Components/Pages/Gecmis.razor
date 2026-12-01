@@ -1,0 +1,113 @@
+@page "/gecmis"
+@inject KayitDeposu Depo
+@inject Arayuz Ui
+
+<UstBar Baslik="Geçmiş" AltBaslik="Taramalar ve oluşturulanlar">
+    <Sag>
+        <button class="ust-dugme @(_filtreAcik ? "aktif" : "")" @onclick="() => _filtreAcik = true" aria-label="Filtreler"><Ikon Ad="filtre" /></button>
+    </Sag>
+</UstBar>
+
+<div class="icerik">
+    <div class="esnek" style="gap:8px;margin-bottom:10px">
+        <div class="buyu" style="position:relative">
+            <input class="girdi" placeholder="Ara: içerik, başlık, not, etiket" @bind="_arama" @bind:event="oninput" @bind:after="AramaDegisti" style="padding-left:40px" />
+            <span style="position:absolute;left:13px;top:13px;opacity:.6"><Ikon Ad="ara" Boyut="18" /></span>
+        </div>
+    </div>
+    <div class="cipler" style="margin-bottom:12px">
+        @foreach (var (deger, etiket) in IslemSecenek)
+        {
+            var d = deger;
+            <button class="cip @(_islem == d ? "secili" : "")" @onclick="() => { _islem = d; Uygula(); }">@etiket</button>
+        }
+        <button class="cip @(_sadeceUyari ? "secili" : "")" @onclick="() => { _sadeceUyari = !_sadeceUyari; Uygula(); }">⚠ Uyarılı</button>
+    </div>
+
+    <KayitListesi Filtre="_filtre" BosBaslik="@(_filtreVar ? "Sonuç bulunamadı" : "Geçmiş boş")" BosMetin="@(_filtreVar ? "Filtreleri değiştirmeyi deneyin." : "Taradığınız ve oluşturduğunuz kodlar burada listelenir.")" />
+
+    <button class="dugme hayalet tam" style="margin-top:14px;color:var(--tehlikeli)" @onclick="TumunuTemizle"><Ikon Ad="cop" Boyut="16" /> Geçmişi temizle</button>
+</div>
+
+<AltSayfa @bind-Acik="_filtreAcik" Baslik="Filtreler">
+    <div class="alan"><label>İçerik türü</label>
+        <select class="girdi" @bind="_tur" @bind:after="Uygula">
+            <option value="">Tümü</option>
+            @foreach (var t in IcerikTanimlari.Hepsi)
+            {
+                <option value="@t.Tur">@t.Ad</option>
+            }
+            @foreach (var b in BarkodTanimlari.Hepsi)
+            {
+                <option value="@b.Tur">@b.Ad</option>
+            }
+        </select>
+    </div>
+    <div class="alan"><label>Güvenlik</label>
+        <select class="girdi" @bind="_guvenlik" @bind:after="Uygula">
+            <option value="">Tümü</option><option value="Guvenli">Bilinen tehdit yok</option><option value="KontrolEdilemedi">Kontrol edilemedi</option>
+            <option value="Supheli">Şüpheli</option><option value="Tehlikeli">Tehlikeli</option>
+        </select>
+    </div>
+    <div class="izgara-2">
+        <div class="alan"><label>Başlangıç</label><input class="girdi" type="date" @bind="_baslangic" @bind:after="Uygula" /></div>
+        <div class="alan"><label>Bitiş</label><input class="girdi" type="date" @bind="_bitis" @bind:after="Uygula" /></div>
+    </div>
+    @if (_etiketler.Count > 0)
+    {
+        <div class="alan"><label>Etiket</label>
+            <div class="cipler" style="flex-wrap:wrap">
+                @foreach (var e in _etiketler)
+                {
+                    var et = e;
+                    <button class="cip @(_etiket == et ? "secili" : "")" @onclick="() => { _etiket = _etiket == et ? null : et; Uygula(); }">#@et</button>
+                }
+            </div>
+        </div>
+    }
+    <div class="alan"><label>Sıralama</label>
+        <Sekmeler Secenekler="SiraSecenek" Secili="@_sira" SeciliChanged="v => { _sira = v; Uygula(); }" />
+    </div>
+    <div class="izgara-2">
+        <button class="dugme ikincil" @onclick="Temizle">Sıfırla</button>
+        <button class="dugme" @onclick="() => _filtreAcik = false">Uygula</button>
+    </div>
+</AltSayfa>
+
+@code {
+    private static readonly (string? Deger, string Etiket)[] IslemSecenek = { (null, "Tümü"), (Islemler.Tarama, "Taranan"), (Islemler.QrOlusturma, "QR"), (Islemler.BarkodOlusturma, "Barkod") };
+    private static readonly IReadOnlyList<(string, string)> SiraSecenek = new[] { ("yeni", "En yeni"), ("eski", "En eski"), ("ad", "A–Z") };
+    private KayitFiltresi _filtre = new();
+    private string _arama = "", _tur = "", _guvenlik = "", _sira = "yeni";
+    private string? _islem, _etiket;
+    private DateTime? _baslangic, _bitis;
+    private bool _filtreAcik, _sadeceUyari;
+    private List<string> _etiketler = new();
+    private CancellationTokenSource? _gecikme;
+    private bool _filtreVar => _filtre != new KayitFiltresi();
+
+    protected override async Task OnInitializedAsync() => _etiketler = await Depo.TumEtiketler();
+
+    private async Task AramaDegisti()
+    {
+        _gecikme?.Cancel();
+        _gecikme = new CancellationTokenSource();
+        try { await Task.Delay(300, _gecikme.Token); Uygula(); } catch (TaskCanceledException) { }
+    }
+
+    private void Uygula() => _filtre = new KayitFiltresi(
+        Arama: string.IsNullOrWhiteSpace(_arama) ? null : _arama, Islem: _islem, Tur: _tur == "" ? null : _tur,
+        Guvenlik: _sadeceUyari ? "Uyari" : _guvenlik == "" ? null : _guvenlik,
+        Baslangic: _baslangic, Bitis: _bitis?.AddDays(1), Etiket: _etiket, Siralama: _sira);
+
+    private void Temizle() { _arama = _tur = _guvenlik = ""; _islem = _etiket = null; _baslangic = _bitis = null; _sira = "yeni"; _sadeceUyari = false; Uygula(); }
+
+    private async Task TumunuTemizle()
+    {
+        var idler = await Depo.Idler(new KayitFiltresi(Favori: false));
+        if (idler.Count == 0) { Ui.Goster("Silinecek kayıt yok (favoriler korunur).", "bilgi"); return; }
+        if (!await Ui.Onayla("Geçmiş temizlensin mi?", $"Favori olmayan {idler.Count} kayıt silinecek. Favoriler korunur. Bu işlem geri alınamaz.", "Temizle", tehlikeli: true)) return;
+        await Depo.Sil(idler);
+        Ui.Goster("Geçmiş temizlendi", "basari");
+    }
+}

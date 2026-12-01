@@ -1,0 +1,85 @@
+@page "/favoriler"
+@implements IDisposable
+@inject KayitDeposu Depo
+@inject Arayuz Ui
+
+<UstBar Baslik="Favoriler" AltBaslik="Klasörlerle düzenleyin" Geri="true">
+    <Sag>
+        <button class="ust-dugme" @onclick="YeniKlasor" aria-label="Yeni klasör"><Ikon Ad="arti" /></button>
+    </Sag>
+</UstBar>
+
+<div class="icerik">
+    <div class="cipler" style="margin-bottom:12px">
+        <button class="cip @(_klasor == null ? "secili" : "")" @onclick="() => KlasorSec(null)">⭐ Tümü</button>
+        <button class="cip @(_klasor == 0 ? "secili" : "")" @onclick="() => KlasorSec(0)">Klasörsüz</button>
+        @foreach (var k in _klasorler)
+        {
+            var kl = k;
+            <button class="cip @(_klasor == kl.Id ? "secili" : "")" @onclick="() => KlasorSec(kl.Id)">
+                <i style="display:inline-block;width:9px;height:9px;border-radius:50%;background:@kl.Renk;margin-right:6px"></i>@kl.Ad
+                <span class="soluk"> @(_sayilar.GetValueOrDefault(kl.Id))</span>
+            </button>
+        }
+    </div>
+
+    @if (_klasor is long secili && secili > 0 && _klasorler.FirstOrDefault(x => x.Id == secili) is { } aktif)
+    {
+        <div class="esnek" style="gap:8px;margin-bottom:10px">
+            <button class="dugme ikincil kucuk" @onclick="() => Duzenle(aktif)"><Ikon Ad="kalem" Boyut="14" /> Düzenle</button>
+            <button class="dugme ikincil kucuk" style="color:var(--tehlikeli)" @onclick="() => KlasorSil(aktif)"><Ikon Ad="cop" Boyut="14" /> Klasörü sil</button>
+        </div>
+    }
+
+    <KayitListesi Filtre="_filtre" BosSimge="yildiz" BosBaslik="Favori yok" BosMetin="Bir kaydın ⭐ simgesine dokunarak favorilere ekleyin." />
+</div>
+
+<AltSayfa @bind-Acik="_duzenleAcik" Baslik="@(_duzenlenen.Id == 0 ? "Yeni klasör" : "Klasörü düzenle")">
+    <div class="alan"><label>Klasör adı</label><input class="girdi" maxlength="30" @bind="_duzenlenen.Ad" placeholder="ör. İş, Restoranlar" /></div>
+    <div class="alan"><label>Renk</label>
+        <div class="esnek sar" style="gap:8px">
+            @foreach (var r in Renkler)
+            {
+                var renk = r;
+                <button style="width:36px;height:36px;border-radius:12px;border:2px solid @(_duzenlenen.Renk == renk ? "#fff" : "transparent");background:@renk" @onclick="() => _duzenlenen.Renk = renk" aria-label="@renk"></button>
+            }
+        </div>
+    </div>
+    <button class="dugme tam" @onclick="KlasorKaydet">Kaydet</button>
+</AltSayfa>
+
+@code {
+    private static readonly string[] Renkler = { "#22E4FF", "#8B5CFF", "#FF3DCB", "#3DFFA8", "#FFC23D", "#FF6B3D", "#60A5FA", "#F472B6" };
+    private List<Klasor> _klasorler = new();
+    private Dictionary<long, int> _sayilar = new();
+    private long? _klasor;
+    private KayitFiltresi _filtre = new(Favori: true);
+    private Klasor _duzenlenen = new();
+    private bool _duzenleAcik;
+
+    protected override async Task OnInitializedAsync() { Depo.KayitlarDegisti += Yenile; await Yukle(); }
+    private async Task Yukle() { _klasorler = await Depo.Klasorler(); _sayilar = await Depo.KlasorSayilari(); }
+    private void Yenile() => _ = InvokeAsync(async () => { await Yukle(); StateHasChanged(); });
+
+    private void KlasorSec(long? id) { _klasor = id; _filtre = new KayitFiltresi(Favori: true, KlasorId: id); }
+    private void YeniKlasor() { _duzenlenen = new Klasor { Sira = _klasorler.Count }; _duzenleAcik = true; }
+    private void Duzenle(Klasor k) { _duzenlenen = new Klasor { Id = k.Id, Ad = k.Ad, Renk = k.Renk, Ikon = k.Ikon, Sira = k.Sira, Olusturma = k.Olusturma }; _duzenleAcik = true; }
+
+    private async Task KlasorKaydet()
+    {
+        if (string.IsNullOrWhiteSpace(_duzenlenen.Ad)) { Ui.Goster("Klasör adı girin.", "hata"); return; }
+        _duzenlenen.Ad = _duzenlenen.Ad.Trim();
+        await Depo.KlasorKaydet(_duzenlenen);
+        _duzenleAcik = false;
+        Ui.Goster("Klasör kaydedildi 📁", "basari");
+    }
+
+    private async Task KlasorSil(Klasor k)
+    {
+        if (!await Ui.Onayla("Klasör silinsin mi?", $"\"{k.Ad}\" silinecek. İçindeki kayıtlar silinmez, klasörsüz favorilere taşınır.", "Sil", tehlikeli: true)) return;
+        await Depo.KlasorSil(k.Id);
+        KlasorSec(null);
+    }
+
+    public void Dispose() => Depo.KayitlarDegisti -= Yenile;
+}

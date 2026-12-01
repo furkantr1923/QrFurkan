@@ -1,0 +1,69 @@
+@page "/sablonlar"
+@inject KayitDeposu Depo
+@inject NavigationManager Nav
+
+<UstBar Baslik="Şablonlar" AltBaslik="@($"{Sablonlar.Hepsi.Count} hazır tasarım · tümü okuma testinden geçti")" Geri="true" />
+
+<div class="icerik">
+    <div class="cipler" style="margin-bottom:12px">
+        @foreach (var k in _kategoriler)
+        {
+            var kat = k;
+            <button class="cip @(_kategori == kat ? "secili" : "")" @onclick="() => _kategori = kat">@kat</button>
+        }
+    </div>
+    <div class="izgara-2">
+        @foreach (var s in Liste)
+        {
+            var sablon = s;
+            <div class="kart" style="padding:12px;position:relative" @key="sablon.Kod">
+                <button class="ust-dugme" style="position:absolute;top:8px;right:8px;width:34px;height:34px;z-index:2" @onclick="() => Favori(sablon.Kod)" aria-label="Favori"><Ikon Ad="yildiz" Boyut="16" Dolu="@_favoriler.Contains(sablon.Kod)" /></button>
+                <div style="background:@(sablon.Tasarim.SeffafArka ? "#fff" : sablon.Tasarim.ArkaRenk);border-radius:14px;padding:8px;cursor:pointer" @onclick="() => Kullan(sablon)">@((MarkupString)Onizleme(sablon))</div>
+                <b class="kucuk" style="display:block;margin-top:8px">@sablon.Ad</b>
+                <span class="kucuk soluk">@sablon.Kategori</span>
+            </div>
+        }
+    </div>
+</div>
+
+<AltSayfa Acik="_secilen != null" AcikChanged="v => { if (!v) _secilen = null; }" Baslik="Hangi içerikle kullanılsın?">
+    <div class="izgara-3">
+        @foreach (var t in IcerikTanimlari.Hepsi.Where(x => x.Olusturulabilir && x.Tur != IcerikTuru.Kartvizit))
+        {
+            var tur = t;
+            <button class="kisayol" @onclick="@(() => Nav.NavigateTo($"studyo/{tur.Tur}?sablon={_secilen!.Kod}"))"><span class="simge"><Ikon Ad="@tur.Ikon" Boyut="20" /></span>@tur.Ad</button>
+        }
+    </div>
+</AltSayfa>
+
+@code {
+    private static readonly Dictionary<string, string> _onbellek = new();
+    private readonly List<string> _kategoriler = new[] { "Tümü", "⭐ Favoriler" }.Concat(Sablonlar.Hepsi.Select(s => s.Kategori).Distinct()).ToList();
+    private string _kategori = "Tümü";
+    private HashSet<string> _favoriler = new();
+    private QrSablonu? _secilen;
+
+    private IEnumerable<QrSablonu> Liste => _kategori switch
+    {
+        "Tümü" => Sablonlar.Hepsi,
+        "⭐ Favoriler" => Sablonlar.Hepsi.Where(s => _favoriler.Contains(s.Kod)),
+        _ => Sablonlar.Hepsi.Where(s => s.Kategori == _kategori)
+    };
+
+    protected override async Task OnInitializedAsync() => _favoriler = await Depo.SablonFavorileri();
+
+    private static string Onizleme(QrSablonu s)
+    {
+        if (_onbellek.TryGetValue(s.Kod, out var v)) return v;
+        var t = s.Tasarim.Kopya(); t.Boyut = 300;
+        return _onbellek[s.Kod] = QrCizici.Ciz("https://github.com/" + UygulamaBilgisi.GithubDeposu, t).Svg;
+    }
+
+    private async Task Favori(string kod)
+    {
+        await Depo.SablonFavoriDegistir(kod);
+        if (!_favoriler.Remove(kod)) _favoriler.Add(kod);
+    }
+
+    private void Kullan(QrSablonu s) => _secilen = s;
+}

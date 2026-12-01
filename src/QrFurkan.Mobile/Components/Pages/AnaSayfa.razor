@@ -1,0 +1,123 @@
+@page "/"
+@implements IDisposable
+@inject KayitDeposu Depo
+@inject TaramaServisi Tarama
+@inject Ayarlar Ayar
+@inject GuncellemeServisi Guncelleme
+@inject NavigationManager Nav
+
+<UstBar Baslik="QR FURKAN" AltBaslik="Tara · Oluştur · Güvende kal" Logo="true">
+    <Sag>
+        <a class="ust-dugme" href="hakkinda" aria-label="Hakkında">
+            <Ikon Ad="bilgi" />
+            @if (Guncelleme.GuncellemeVar)
+            {
+                <i class="rozet-nokta"></i>
+            }
+        </a>
+    </Sag>
+</UstBar>
+
+<div class="icerik">
+    <section class="kahraman">
+        <i class="halka"></i><i class="halka iki"></i><i class="tarama-isigi"></i>
+        <h2>Her kodu<br /><span class="parlak-metin">güvenle tara.</span></h2>
+        <p class="soluk" style="margin:8px 0 16px;max-width:260px">Reklam yok, hesap yok. Verileriniz yalnızca bu cihazda.</p>
+        <button class="dugme" @onclick="KameraAc"><Ikon Ad="kamera" Boyut="20" /> Taramaya başla</button>
+    </section>
+
+    <div class="izgara-2" style="margin-top:14px">
+        <button class="eylem-karo birincil" @onclick="KameraAc"><span class="simge"><Ikon Ad="tara" /></span><b>Kamera</b><small>Anında tarama</small></button>
+        <button class="eylem-karo" @onclick="Tarama.GaleridenTara"><span class="simge"><Ikon Ad="resim" /></span><b>Galeri</b><small>Görselden oku</small></button>
+        <a class="eylem-karo" href="olustur"><span class="simge"><Ikon Ad="qr" /></span><b>QR oluştur</b><small>11 içerik türü</small></a>
+        <a class="eylem-karo" href="barkod"><span class="simge"><Ikon Ad="barkod" /></span><b>Barkod</b><small>EAN, UPC, Code 128…</small></a>
+    </div>
+
+    <div class="bolum">
+        <div class="esnek arasi"><h3>Kısayollar</h3><a class="dugme hayalet kucuk" href="ayarlar#kisayollar">Düzenle</a></div>
+        <div class="izgara-3" style="margin-top:10px">
+            @foreach (var k in _kisayollar)
+            {
+                <a class="kisayol" href="@k.Yol"><span class="simge"><Ikon Ad="@k.Simge" Boyut="20" /></span>@k.Ad</a>
+            }
+        </div>
+    </div>
+
+    @if (_istatistik != null && _istatistik.ToplamTarama + _istatistik.ToplamQr + _istatistik.ToplamBarkod > 0)
+    {
+        <div class="izgara-3" style="margin-top:14px">
+            <div class="stat"><div class="deger">@_istatistik.ToplamTarama</div><div class="etiket">Tarama</div></div>
+            <div class="stat"><div class="deger">@(_istatistik.ToplamQr + _istatistik.ToplamBarkod)</div><div class="etiket">Oluşturma</div></div>
+            <div class="stat"><div class="deger">@_istatistik.Favori</div><div class="etiket">Favori</div></div>
+        </div>
+    }
+
+    <div class="bolum">
+        <div class="esnek arasi"><h3>Son işlemler</h3><a class="dugme hayalet kucuk" href="gecmis">Tümü</a></div>
+        @if (_son == null)
+        {
+            <Iskelet Adet="3" />
+        }
+        else if (_son.Count == 0)
+        {
+            <Bos Simge="gecmis" Baslik="Henüz bir şey yok" Metin="İlk taramanızı yapın veya bir QR oluşturun." />
+        }
+        else
+        {
+            <div class="kart" style="padding:4px 8px;margin-top:8px">
+                @foreach (var k in _son)
+                {
+                    <KayitSatiri Kayit="k" @key="k.Id" />
+                }
+            </div>
+        }
+    </div>
+
+    @if (!Ayar.RehberGoruldu)
+    {
+        <div class="bilgi-kutu esnek" style="gap:10px;margin-top:14px">
+            <Ikon Ad="yardim" Boyut="20" />
+            <span class="buyu">QR FURKAN'ı ilk kez mi kullanıyorsunuz? Kısa rehbere göz atın.</span>
+            <a class="dugme kucuk" href="yardim" @onclick="() => Ayar.RehberGoruldu = true">Rehber</a>
+        </div>
+    }
+</div>
+
+@code {
+    private List<Kayit>? _son;
+    private Istatistik? _istatistik;
+    private List<(string Ad, string Simge, string Yol)> _kisayollar = new();
+
+    public static readonly Dictionary<string, (string Ad, string Simge, string Yol)> TumKisayollar = new()
+    {
+        ["wifi"] = ("Wi-Fi", "wifi", "studyo/Wifi"), ["url"] = ("Bağlantı", "link", "studyo/Url"), ["metin"] = ("Metin", "metin", "studyo/Metin"),
+        ["kartvizit"] = ("Kartvizit", "kisi", "kartvizit"), ["konum"] = ("Konum", "konum", "studyo/Konum"), ["etkinlik"] = ("Etkinlik", "takvim", "studyo/Etkinlik"),
+        ["whatsapp"] = ("WhatsApp", "mesaj", "studyo/WhatsApp"), ["eposta"] = ("E-posta", "eposta", "studyo/Eposta"), ["barkod"] = ("Barkod", "barkod", "barkod"),
+        ["toplu"] = ("Toplu", "toplu", "toplu"), ["istatistik"] = ("İstatistik", "istatistik", "istatistik"), ["sablonlar"] = ("Şablonlar", "sablon", "sablonlar"),
+        ["favoriler"] = ("Favoriler", "yildiz", "favoriler"), ["dosya"] = ("Dosyadan", "dosya", "tara?dosya=1"), ["yedek"] = ("Yedek", "yedek", "yedekleme")
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        Depo.KayitlarDegisti += Yenile;
+        _kisayollar = Ayar.Kisayollar.Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Where(TumKisayollar.ContainsKey).Select(k => TumKisayollar[k]).Take(9).ToList();
+        await Yukle();
+    }
+
+    private async Task Yukle()
+    {
+        try { _son = await Depo.Son(5); _istatistik = await Depo.Istatistik(); }
+        catch (Exception e) { HataKaydi.Yaz("Ana sayfa", e); _son = new(); }
+    }
+
+    private void Yenile() => _ = InvokeAsync(async () => { await Yukle(); StateHasChanged(); });
+
+    private async Task KameraAc()
+    {
+        var d = await Tarama.KameraAc();
+        if (d != TaramaServisi.KameraDurumu.Acildi) Nav.NavigateTo("tara?izin=" + d);
+    }
+
+    public void Dispose() => Depo.KayitlarDegisti -= Yenile;
+}

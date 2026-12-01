@@ -1,0 +1,50 @@
+@page "/izinler"
+@inject Arayuz Ui
+
+<UstBar Baslik="İzinler" AltBaslik="Her izin yalnızca gerektiği anda istenir" Geri="true" />
+
+<div class="icerik">
+    <div class="kart">
+        @foreach (var i in _izinler)
+        {
+            var izin = i;
+            <div class="ayar-satiri">
+                <span class="tur-simge" style="width:38px;height:38px"><Ikon Ad="@izin.Simge" Boyut="18" /></span>
+                <div class="metin"><b>@izin.Ad</b><small>@izin.Neden</small></div>
+                <span class="rozet" style="@(izin.Durum == PermissionStatus.Granted ? "color:var(--guvenli)" : "")">@DurumAdi(izin.Durum)</span>
+            </div>
+        }
+    </div>
+    <button class="dugme tam" style="margin-top:14px" @onclick="AppInfo.Current.ShowSettingsUI"><Ikon Ad="ayar" Boyut="18" /> Android uygulama ayarlarını aç</button>
+    <div class="bilgi-kutu" style="margin-top:14px">
+        İnternet izni yalnızca isteğe bağlı özellikler için kullanılır: çevrimiçi güvenlik kontrolü, yönlendirme kontrolü, harita karoları/adres arama ve güncelleme denetimi. Reklam veya analitik yoktur.
+    </div>
+</div>
+
+@code {
+    private sealed record Izin(string Ad, string Simge, string Neden, PermissionStatus Durum);
+    private List<Izin> _izinler = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        _izinler = new()
+        {
+            new("Kamera", "kamera", "Kodları taramak için (yalnızca tarama ekranında)", await Durum<Permissions.Camera>()),
+            new("Fotoğraflar", "resim", "Galeriden görsel seçmek için (sistem seçicisi; çoğu cihazda izin gerekmez)", await Durum<Permissions.Photos>()),
+            new("Konum", "konum", "Konum QR'ında 'bulunduğum yer' için (isteğe bağlı)", await Durum<Permissions.LocationWhenInUse>()),
+            new("Bildirimler", "uyari", "Tehlikeli içerik uyarısı için (Android 13+)", DeviceInfo.Version.Major >= 13 ? await Durum<Permissions.PostNotifications>() : PermissionStatus.Granted),
+            new("Titreşim", "titresim", "Tarama geri bildirimi (otomatik verilir)", PermissionStatus.Granted),
+            new("İnternet", "link", "Yalnızca isteğe bağlı çevrimiçi özellikler (otomatik verilir)", PermissionStatus.Granted)
+        };
+    }
+
+    private static async Task<PermissionStatus> Durum<T>() where T : Permissions.BasePermission, new()
+    {
+        try { return await Permissions.CheckStatusAsync<T>(); } catch { return PermissionStatus.Unknown; }
+    }
+
+    private static string DurumAdi(PermissionStatus d) => d switch
+    {
+        PermissionStatus.Granted => "Verildi", PermissionStatus.Denied => "Verilmedi", PermissionStatus.Limited => "Sınırlı", PermissionStatus.Restricted => "Kısıtlı", _ => "Sorulmadı"
+    };
+}

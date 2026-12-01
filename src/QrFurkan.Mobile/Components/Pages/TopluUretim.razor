@@ -1,0 +1,231 @@
+@page "/toplu"
+@implements IDisposable
+@using System.IO.Compression
+@inject IJSRuntime JS
+@inject Arayuz Ui
+@inject SesServisi Ses
+@inject DisariServisi Disari
+
+<UstBar Baslik="Toplu üretim" AltBaslik="@($"Metin, CSV veya Excel → ZIP (en fazla {TopluGirdi.AzamiSatir} satır)")" Geri="true" />
+
+<div class="icerik">
+    <Sekmeler Secenekler="Kaynaklar" @bind-Secili="_kaynak" Sinif="tam" />
+
+    <div class="kart" style="margin-top:12px">
+        @if (_kaynak == "metin")
+        {
+            <div class="alan" style="margin-bottom:0"><label>Her satıra bir içerik (@_satirlar.Count satır)</label>
+                <textarea class="girdi mono" style="min-height:160px" @bind="_metin" @bind:after="MetinDegisti" placeholder="https://ornek.com/1&#10;https://ornek.com/2&#10;8690000000017"></textarea>
+            </div>
+        }
+        else
+        {
+            <p class="kucuk soluk" style="margin-top:0">@(_kaynak == "csv" ? "CSV (virgül, noktalı virgül veya sekme ayraçlı, UTF-8)." : "Excel .xlsx (ilk çalışma sayfası).") 1. sütun içerik, isteğe bağlı 2. sütun dosya adı. Başlık satırı otomatik atlanır.</p>
+            <button class="dugme ikincil tam" @onclick="DosyaSec"><Ikon Ad="dosya" Boyut="18" /> @(_dosyaAdi ?? "Dosya seç")</button>
+            if (_tablo != null && _tablo.Count > 0)
+            {
+                <div class="izgara-2" style="margin-top:12px">
+                    <div class="alan"><label>İçerik sütunu</label><select class="girdi" @bind="_icerikSutunu" @bind:after="TabloHazirla">@for (var i = 0; i < _sutunSayisi; i++) { <option value="@i">@SutunAdi(i)</option> }</select></div>
+                    <div class="alan"><label>Dosya adı sütunu</label><select class="girdi" @bind="_adSutunu" @bind:after="TabloHazirla"><option value="-1">Yok (sıra no)</option>@for (var i = 0; i < _sutunSayisi; i++) { <option value="@i">@SutunAdi(i)</option> }</select></div>
+                </div>
+            }
+        }
+    </div>
+
+    <div class="kart" style="margin-top:12px">
+        <div class="kart-baslik">Çıktı</div>
+        <div class="alan"><label>Kod türü</label>
+            <select class="girdi" @bind="_kodTuru" @bind:after="Dogrula">
+                <option value="QR">QR kod</option>
+                @foreach (var b in BarkodTanimlari.Hepsi)
+                {
+                    <option value="@b.Tur">@b.Ad</option>
+                }
+            </select>
+        </div>
+        @if (_kodTuru == "QR")
+        {
+            <div class="alan"><label>QR şablonu</label>
+                <select class="girdi" @bind="_sablon">
+                    @foreach (var s in Sablonlar.Hepsi)
+                    {
+                        <option value="@s.Kod">@s.Ad</option>
+                    }
+                </select>
+            </div>
+        }
+        <div class="izgara-2">
+            <div class="alan"><label>Biçim</label><select class="girdi" @bind="_bicim"><option value="Png">PNG</option><option value="Svg">SVG</option><option value="Pdf">Tek PDF</option></select></div>
+            <div class="alan"><label>Boyut (px)</label><select class="girdi" @bind="_boyut"><option value="512">512</option><option value="1024">1024</option><option value="2048">2048</option></select></div>
+        </div>
+    </div>
+
+    @if (_satirlar.Count > 0)
+    {
+        <div class="@(_hatalar.Count > 0 ? "uyari-kutu" : "basari-kutu")" style="margin-top:12px">
+            @_satirlar.Count satır okundu · @(_satirlar.Count - _hatalar.Count) geçerli · @_hatalar.Count hatalı
+            @if (_hatalar.Count > 0)
+            {
+                <div class="kucuk" style="margin-top:6px">
+                    @foreach (var h in _hatalar.Take(5))
+                    {
+                        <div>Satır @h.SatirNo: @h.Hata</div>
+                    }
+                    @if (_hatalar.Count > 5)
+                    {
+                        <div>… ve @(_hatalar.Count - 5) hata daha (ZIP içindeki raporda)</div>
+                    }
+                </div>
+            }
+        </div>
+    }
+
+    @if (_calisiyor)
+    {
+        <div class="kart" style="margin-top:12px">
+            <div class="esnek arasi kucuk"><span>Üretiliyor… @_ilerleme / @_hedef</span><button class="dugme hayalet kucuk" @onclick="() => _iptal?.Cancel()">İptal</button></div>
+            <div class="ilerleme" style="margin-top:8px"><div style="width:@(S.N(_hedef == 0 ? 0 : _ilerleme * 100.0 / _hedef))%"></div></div>
+        </div>
+    }
+    else
+    {
+        <button class="dugme tam" style="margin-top:16px" disabled="@(_satirlar.Count - _hatalar.Count == 0)" @onclick="Uret"><Ikon Ad="toplu" Boyut="18" /> ZIP oluştur ve paylaş</button>
+    }
+</div>
+
+@code {
+    private static readonly IReadOnlyList<(string, string)> Kaynaklar = new[] { ("metin", "Metin"), ("csv", "CSV"), ("xlsx", "Excel") };
+    private string _kaynak = "metin", _metin = "", _kodTuru = "QR", _sablon = "klasik", _bicim = "Png";
+    private int _boyut = 1024, _icerikSutunu, _adSutunu = 1, _sutunSayisi, _ilerleme, _hedef;
+    private string? _dosyaAdi;
+    private List<string[]>? _tablo;
+    private List<TopluSatir> _satirlar = new();
+    private List<TopluHata> _hatalar = new();
+    private bool _calisiyor;
+    private CancellationTokenSource? _iptal;
+
+    private static string SutunAdi(int i) => ((char)('A' + i % 26)).ToString() + (i >= 26 ? (i / 26).ToString() : "");
+
+    private void MetinDegisti() { _satirlar = TopluGirdi.MetindenHazirla(_metin); Dogrula(); }
+
+    private async Task DosyaSec()
+    {
+        try
+        {
+            var tur = _kaynak == "csv"
+                ? new FilePickerFileType(new Dictionary<DevicePlatform, IEnumerable<string>> { [DevicePlatform.Android] = new[] { "text/csv", "text/comma-separated-values", "text/plain", "application/csv" } })
+                : new FilePickerFileType(new Dictionary<DevicePlatform, IEnumerable<string>> { [DevicePlatform.Android] = new[] { "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" } });
+            var f = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "Dosya seçin", FileTypes = tur });
+            if (f == null) return;
+            await using var s = await f.OpenReadAsync();
+            if (s.CanSeek && s.Length > 15_000_000) { Ui.Goster("Dosya çok büyük (en fazla 15 MB).", "hata"); return; }
+            if (_kaynak == "csv")
+            {
+                using var r = new StreamReader(s, System.Text.Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+                _tablo = CsvOkuyucu.Oku(await r.ReadToEndAsync());
+            }
+            else
+            {
+                using var ms = new MemoryStream();
+                await s.CopyToAsync(ms); ms.Position = 0;
+                _tablo = await Task.Run(() => XlsxOkuyucu.Oku(ms));
+            }
+            _dosyaAdi = f.FileName;
+            _sutunSayisi = Math.Max(1, _tablo.Max(r => r.Length));
+            _adSutunu = _sutunSayisi > 1 ? 1 : -1;
+            TabloHazirla();
+        }
+        catch (Exception e) { HataKaydi.Yaz("Toplu dosya", e); Ui.Goster("Dosya okunamadı: " + HataMesaji.Olustur(e), "hata"); }
+    }
+
+    private void TabloHazirla()
+    {
+        if (_tablo == null) return;
+        _satirlar = TopluGirdi.Hazirla(_tablo, _icerikSutunu, _adSutunu < 0 ? null : _adSutunu);
+        Dogrula();
+    }
+
+    private void Dogrula()
+    {
+        _hatalar = new();
+        foreach (var s in _satirlar)
+        {
+            string? h = null;
+            if (_kodTuru != "QR") { var d = BarkodDogrulayici.Dogrula(Enum.Parse<BarkodTuru>(_kodTuru), s.Icerik); if (!d.Gecerli) h = d.Hata; }
+            else if (System.Text.Encoding.UTF8.GetByteCount(s.Icerik) > 2900) h = "İçerik QR kapasitesini aşıyor.";
+            if (h != null) _hatalar.Add(new TopluHata(s.SatirNo, s.Icerik, h));
+        }
+    }
+
+    private async Task Uret()
+    {
+        _iptal = new CancellationTokenSource();
+        var ct = _iptal.Token;
+        var gecerli = _satirlar.Where(s => _hatalar.All(h => h.SatirNo != s.SatirNo)).ToList();
+        var hatalar = _hatalar.ToList();
+        _calisiyor = true; _ilerleme = 0; _hedef = gecerli.Count;
+        try
+        {
+            using var zipAkisi = new MemoryStream();
+            var pdfSayfalari = new List<AndroidPdf.Sayfa>();
+            using (var zip = new ZipArchive(zipAkisi, ZipArchiveMode.Create, leaveOpen: true))
+            {
+                var adlar = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                var uzanti = _bicim == "Svg" ? ".svg" : ".png";
+                foreach (var s in gecerli)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    try
+                    {
+                        string svg; double oran;
+                        if (_kodTuru == "QR")
+                        {
+                            var t = (Sablonlar.Bul(_sablon) ?? Sablonlar.Hepsi[0]).Tasarim.Kopya();
+                            var r = QrCizici.Ciz(s.Icerik, t); svg = r.Svg; oran = r.Yukseklik / r.Genislik;
+                        }
+                        else
+                        {
+                            var bt = Enum.Parse<BarkodTuru>(_kodTuru);
+                            var r = BarkodCizici.Ciz(bt, s.Icerik, new BarkodAyari { Genislik = 900, Yukseklik = BarkodTanimlari.Bul(bt).IkiBoyutlu ? 900 : 360 });
+                            svg = r.Svg; oran = r.Yukseklik / r.Genislik;
+                        }
+                        var ad = s.DosyaAdi ?? $"{s.SatirNo:0000}_{S.Kisalt(s.Icerik, 30)}";
+                        if (_bicim == "Svg")
+                        {
+                            await Yaz(zip, TopluGirdi.BenzersizAd(adlar, ad, uzanti), System.Text.Encoding.UTF8.GetBytes(DisariServisi.SvgDosyasi(svg)));
+                        }
+                        else
+                        {
+                            var png = await DisariServisi.Rasterle(JS, svg, _boyut, (int)Math.Round(_boyut * oran));
+                            if (_bicim == "Pdf") pdfSayfalari.Add(new AndroidPdf.Sayfa(s.DosyaAdi ?? $"Satır {s.SatirNo}", S.Kisalt(s.Icerik, 120), png, $"QR FURKAN · {pdfSayfalari.Count + 1}/{gecerli.Count}"));
+                            else await Yaz(zip, TopluGirdi.BenzersizAd(adlar, ad, uzanti), png);
+                        }
+                    }
+                    catch (Exception e) when (e is not OperationCanceledException) { hatalar.Add(new TopluHata(s.SatirNo, s.Icerik, HataMesaji.Olustur(e))); }
+                    _ilerleme++;
+                    if (_ilerleme % 5 == 0) { StateHasChanged(); await Task.Yield(); }
+                }
+                if (pdfSayfalari.Count > 0) await Yaz(zip, "QRFURKAN_toplu.pdf", await Task.Run(() => AndroidPdf.Uret(pdfSayfalari)));
+                var rapor = new System.Text.StringBuilder("﻿Satir;Icerik;Hata\r\n");
+                foreach (var h in hatalar.OrderBy(x => x.SatirNo)) rapor.Append($"{h.SatirNo};\"{h.Icerik.Replace("\"", "\"\"")}\";\"{h.Hata.Replace("\"", "\"\"")}\"\r\n");
+                await Yaz(zip, "hata_raporu.csv", System.Text.Encoding.UTF8.GetBytes(rapor.ToString()));
+                await Yaz(zip, "BENIOKU.txt", System.Text.Encoding.UTF8.GetBytes($"QR FURKAN toplu üretim\r\nTarih: {DateTime.Now:yyyy-MM-dd HH:mm}\r\nToplam satır: {_satirlar.Count}\r\nÜretilen: {gecerli.Count - (hatalar.Count - _hatalar.Count)}\r\nHatalı: {hatalar.Count}\r\nKod türü: {_kodTuru}\r\n"));
+            }
+            Ses.Tamam();
+            await DisariServisi.Paylas(zipAkisi.ToArray(), $"QRFURKAN_Toplu_{DateTime.Now:yyyyMMdd_HHmm}.zip", "application/zip");
+            Ui.Goster($"ZIP hazır: {gecerli.Count - (hatalar.Count - _hatalar.Count)} kod, {hatalar.Count} hata ✅", "basari");
+        }
+        catch (OperationCanceledException) { Ui.Goster("Toplu üretim iptal edildi.", "bilgi"); }
+        catch (Exception e) { HataKaydi.Yaz("Toplu üretim", e); Ses.Hata(); Ui.Goster("Toplu üretim başarısız: " + HataMesaji.Olustur(e), "hata"); }
+        finally { _calisiyor = false; }
+    }
+
+    private static async Task Yaz(ZipArchive zip, string ad, byte[] veri)
+    {
+        var e = zip.CreateEntry(ad, CompressionLevel.Fastest);
+        await using var s = e.Open();
+        await s.WriteAsync(veri);
+    }
+
+    public void Dispose() => _iptal?.Cancel();
+}

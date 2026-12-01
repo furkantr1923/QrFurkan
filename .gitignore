@@ -1,0 +1,33 @@
+# Derleme çıktıları
+bin/
+obj/
+publish/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Visual Studio / Rider
+.vs/
+*.user
+*.suo
+*.userprefs
+.idea/
+*.DotSettings.user
+
+# Gizli ayarlar — ASLA Git'e eklemeyin
+.env
+appsettings.*.local.json
+**/Properties/PublishProfiles/*.pubxml.user
+
+# Yedekler ve geçici dosyalar
+yedekler/
+*.sql
+TestResults/
+*.log
+.DS_Store
+Thumbs.db
+
+# QR FURKAN yedekleri (kişisel veri içerir)
+*.qrfyedek
+QRFURKAN_*.zip

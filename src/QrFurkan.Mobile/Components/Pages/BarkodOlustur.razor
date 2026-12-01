@@ -1,0 +1,99 @@
+@page "/barkod"
+@inject KayitDeposu Depo
+@inject Arayuz Ui
+@inject SesServisi Ses
+
+<UstBar Baslik="Barkod oluştur" AltBaslik="@_tanim.Ad" Geri="true" />
+
+<div class="icerik">
+    <div class="cipler">
+        @foreach (var t in BarkodTanimlari.Hepsi)
+        {
+            var tanim = t;
+            <button class="cip @(_tanim == tanim ? "secili" : "")" @onclick="() => TurSec(tanim)">@tanim.Ad</button>
+        }
+    </div>
+    <p class="kucuk soluk" style="margin:8px 2px 12px">@_tanim.Aciklama</p>
+
+    <QrOnizleme Svg="@_svg" Hata="@(_dokunuldu ? _hata : null)" Genis="@(!_tanim.IkiBoyutlu)" Anahtar="@_tanim.Ad" BosMetin="Barkod içeriğini girin" />
+
+    <div class="kart" style="margin-top:12px">
+        <div class="alan">
+            <label>İçerik</label>
+            <div class="esnek" style="gap:8px">
+                <input class="girdi buyu mono" inputmode="@(_tanim.Tur is BarkodTuru.Code128 or BarkodTuru.Code39 or BarkodTuru.Code93 or BarkodTuru.Codabar || _tanim.IkiBoyutlu ? "text" : "numeric")" @bind="_girdi" @bind:event="oninput" @bind:after="Ciz" placeholder="@_tanim.Ornek" />
+                <button class="ust-dugme" @onclick="Ornek" aria-label="Örnek"><Ikon Ad="simsek" Boyut="18" /></button>
+            </div>
+        </div>
+        @if (_dogrulama is { Gecerli: true, Bilgi: not null })
+        {
+            <div class="basari-kutu">✅ @_dogrulama.Bilgi</div>
+        }
+        @if (!_tanim.IkiBoyutlu)
+        {
+            <div class="ayar-satiri"><div class="metin"><b>Okunur metni göster</b></div><Anahtar Deger="_ayar.MetinGoster" DegerChanged="v => { _ayar.MetinGoster = v; Ciz(); }" /></div>
+        }
+        <div class="alan" style="margin-top:10px"><label>Alt başlık (isteğe bağlı)</label><input class="girdi" maxlength="40" @bind="_ayar.AltBaslik" @bind:event="oninput" @bind:after="Ciz" placeholder="ör. Ürün adı" /></div>
+        <div class="izgara-2">
+            <RenkSecici Etiket="Çubuk rengi" Deger="@_ayar.OnRenk" DegerChanged="v => { _ayar.OnRenk = v; Ciz(); }" />
+            <RenkSecici Etiket="Arka plan" Deger="@_ayar.ArkaRenk" DegerChanged="v => { _ayar.ArkaRenk = v; Ciz(); }" />
+        </div>
+        @if (Renk.Kontrast(_ayar.OnRenk, _ayar.ArkaRenk) < 4)
+        {
+            <div class="uyari-kutu" style="margin-top:10px">⚠️ Renk kontrastı düşük; bazı okuyucular barkodu okuyamayabilir. Koyu çubuk + açık zemin önerilir.</div>
+        }
+    </div>
+
+    <div class="izgara-2" style="margin-top:16px">
+        <button class="dugme ikincil" disabled="@(_svg == null)" @onclick="() => _disaAcik = true"><Ikon Ad="indir" Boyut="18" /> PNG / PDF / SVG</button>
+        <button class="dugme" disabled="@(_svg == null)" @onclick="Kaydet"><Ikon Ad="tik" Boyut="18" /> Kaydet</button>
+    </div>
+</div>
+
+@if (_svg != null)
+{
+    <DisaAktarPaneli @bind-Acik="_disaAcik" Svg="@_svg" Oran="@_oran" Ad="@($"{_tanim.Ad}_{_dogrulama?.Normal}")" Baslik="@($"{_tanim.Ad} barkod")" AltBilgi="@_dogrulama?.Normal" />
+}
+
+@code {
+    private BarkodTanimi _tanim = BarkodTanimlari.Hepsi[0];
+    private BarkodAyari _ayar = new();
+    private string _girdi = "";
+    private string? _svg, _hata;
+    private BarkodDogrulayici.Sonuc? _dogrulama;
+    private double _oran = 0.4;
+    private bool _disaAcik, _dokunuldu;
+
+    private void TurSec(BarkodTanimi t) { _tanim = t; Ciz(); }
+    private void Ornek() { _girdi = _tanim.Ornek; Ciz(); }
+
+    private void Ciz()
+    {
+        if (_girdi.Length > 0) _dokunuldu = true;
+        _dogrulama = BarkodDogrulayici.Dogrula(_tanim.Tur, _girdi);
+        if (!_dogrulama.Gecerli) { _svg = null; _hata = _dogrulama.Hata; return; }
+        try
+        {
+            var a = new BarkodAyari
+            {
+                Genislik = 900, Yukseklik = _tanim.IkiBoyutlu ? 900 : 360, MetinGoster = _ayar.MetinGoster, OnRenk = _ayar.OnRenk,
+                ArkaRenk = _ayar.ArkaRenk, KenarBosluk = _ayar.KenarBosluk, AltBaslik = string.IsNullOrWhiteSpace(_ayar.AltBaslik) ? null : _ayar.AltBaslik
+            };
+            var s = BarkodCizici.Ciz(_tanim.Tur, _girdi, a);
+            _svg = s.Svg; _oran = s.Yukseklik / Math.Max(1, s.Genislik); _hata = null;
+        }
+        catch (Exception e) { _svg = null; _hata = e is ArgumentException ? e.Message : HataMesaji.Olustur(e); }
+    }
+
+    private async Task Kaydet()
+    {
+        if (_dogrulama is not { Gecerli: true }) return;
+        await Depo.Ekle(new Kayit
+        {
+            Islem = Islemler.BarkodOlusturma, Tur = _tanim.Tur.ToString(), Format = _tanim.Tur.ToString().ToUpperInvariant(),
+            Kaynak = "Barkod", Icerik = _dogrulama.Normal, Baslik = $"{_tanim.Ad}: {_dogrulama.Normal}"
+        });
+        Ses.Olusturma();
+        Ui.Goster("Barkod geçmişe kaydedildi ✅", "basari");
+    }
+}

@@ -1,0 +1,128 @@
+@implements IAsyncDisposable
+@inject IJSRuntime JS
+@inject Ayarlar Ayar
+@inject Arayuz Ui
+<div class="harita" id="@_id" style="height:@(Yukseklik)px"></div>
+@if (Secilebilir)
+{
+    <div class="esnek" style="gap:8px;margin-top:8px">
+        <input class="girdi buyu" placeholder="Adres ara (ör. Galata Kulesi)" @bind="_arama" @onkeyup="AramaTus" />
+        <button class="ust-dugme" @onclick="Ara" disabled="@_araniyor" aria-label="Ara">
+            @if (_araniyor)
+            {
+                <span class="donen"></span>
+            }
+            else
+            {
+                <Ikon Ad="ara" Boyut="18" />
+            }
+        </button>
+        <button class="ust-dugme" @onclick="Konumum" aria-label="Konumum"><Ikon Ad="konum" Boyut="18" /></button>
+    </div>
+    if (_sonuclar.Count > 0)
+    {
+        <div class="kart" style="margin-top:8px;padding:6px 10px">
+            @foreach (var s in _sonuclar)
+            {
+                var sonuc = s;
+                <button class="menu-satiri" @onclick="() => SonucSec(sonuc)"><span class="simge"><Ikon Ad="konum" Boyut="16" /></span><span class="buyu kucuk">@sonuc.Ad</span></button>
+            }
+        </div>
+    }
+    <p class="kucuk soluk" style="margin-top:6px">Haritaya dokunarak işaretleyin. Harita karoları ve adres arama internet gerektirir (OpenStreetMap / CARTO / Nominatim).</p>
+}
+
+@code {
+    [Parameter] public double Enlem { get; set; } = 41.0082;
+    [Parameter] public double Boylam { get; set; } = 28.9784;
+    [Parameter] public int Zoom { get; set; } = 13;
+    [Parameter] public int Yukseklik { get; set; } = 240;
+    [Parameter] public bool Secilebilir { get; set; }
+    [Parameter] public EventCallback<(double Enlem, double Boylam, string? Etiket)> Secildi { get; set; }
+
+    private readonly string _id = "h" + Guid.NewGuid().ToString("N")[..8];
+    private DotNetObjectReference<HaritaSecici>? _ref;
+    private string _arama = "";
+    private bool _araniyor;
+    private double _sonE, _sonB;
+    private List<(string Ad, double E, double B)> _sonuclar = new();
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(12) };
+
+    static HaritaSecici() => Http.DefaultRequestHeaders.UserAgent.ParseAdd("QRFURKAN/1.0 (Android; github.com/" + UygulamaBilgisi.GithubDeposu + ")");
+
+    protected override async Task OnAfterRenderAsync(bool ilk)
+    {
+        if (ilk)
+        {
+            _ref = DotNetObjectReference.Create(this);
+            _sonE = Enlem; _sonB = Boylam;
+            await JS.InvokeVoidAsync("qf.harita.olustur", _id, Enlem, Boylam, Zoom, Secilebilir ? _ref : null, Ayar.Tema != "acik");
+            await JS.InvokeVoidAsync("qf.harita.ayarla", _id, Enlem, Boylam, Zoom, true);
+        }
+        else if (_sonE != Enlem || _sonB != Boylam)
+        {
+            _sonE = Enlem; _sonB = Boylam;
+            await JS.InvokeVoidAsync("qf.harita.ayarla", _id, Enlem, Boylam, 0, true);
+        }
+    }
+
+    [JSInvokable]
+    public async Task HaritadanSecildi(double lat, double lon)
+    {
+        _sonE = Enlem = Math.Round(lat, 6); _sonB = Boylam = Math.Round(lon, 6);
+        await JS.InvokeVoidAsync("qf.harita.ayarla", _id, Enlem, Boylam, 0, true);
+        await Secildi.InvokeAsync((Enlem, Boylam, null));
+        StateHasChanged();
+    }
+
+    private async Task AramaTus(KeyboardEventArgs e) { if (e.Key == "Enter") await Ara(); }
+
+    private async Task Ara()
+    {
+        if (string.IsNullOrWhiteSpace(_arama)) return;
+        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet) { Ui.Goster("Adres arama için internet gerekli.", "hata"); return; }
+        _araniyor = true; _sonuclar.Clear();
+        try
+        {
+            var url = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=tr&q=" + Uri.EscapeDataString(_arama.Trim());
+            using var doc = System.Text.Json.JsonDocument.Parse(await Http.GetStringAsync(url));
+            foreach (var el in doc.RootElement.EnumerateArray())
+                _sonuclar.Add((el.GetProperty("display_name").GetString() ?? "",
+                    double.Parse(el.GetProperty("lat").GetString()!, S.Inv), double.Parse(el.GetProperty("lon").GetString()!, S.Inv)));
+            if (_sonuclar.Count == 0) Ui.Goster("Adres bulunamadı.", "bilgi");
+        }
+        catch (Exception e) { HataKaydi.Yaz("Adres arama", e); Ui.Goster("Adres aranamadı: " + HataMesaji.Olustur(e), "hata"); }
+        finally { _araniyor = false; }
+    }
+
+    private async Task SonucSec((string Ad, double E, double B) s)
+    {
+        _sonuclar.Clear();
+        _sonE = Enlem = Math.Round(s.E, 6); _sonB = Boylam = Math.Round(s.B, 6);
+        await JS.InvokeVoidAsync("qf.harita.ayarla", _id, Enlem, Boylam, 16, true);
+        await Secildi.InvokeAsync((Enlem, Boylam, S.Kisalt(s.Ad, 80)));
+    }
+
+    private async Task Konumum()
+    {
+        try
+        {
+            var izin = await Permissions.RequestAsync<Permissions.LocationWhenInUse>();
+            if (izin != PermissionStatus.Granted) { Ui.Goster("Konum izni verilmedi. Haritadan elle seçebilirsiniz.", "hata"); return; }
+            var k = await Geolocation.Default.GetLocationAsync(new GeolocationRequest(GeolocationAccuracy.Medium, TimeSpan.FromSeconds(12)))
+                    ?? await Geolocation.Default.GetLastKnownLocationAsync();
+            if (k == null) { Ui.Goster("Konum alınamadı. Konum servislerini açın.", "hata"); return; }
+            _sonE = Enlem = Math.Round(k.Latitude, 6); _sonB = Boylam = Math.Round(k.Longitude, 6);
+            await JS.InvokeVoidAsync("qf.harita.ayarla", _id, Enlem, Boylam, 16, true);
+            await Secildi.InvokeAsync((Enlem, Boylam, null));
+        }
+        catch (FeatureNotEnabledException) { Ui.Goster("Cihazın konum servisi kapalı.", "hata"); }
+        catch (Exception e) { HataKaydi.Yaz("Konum", e); Ui.Goster("Konum alınamadı: " + HataMesaji.Olustur(e), "hata"); }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        try { await JS.InvokeVoidAsync("qf.harita.yokEt", _id); } catch { }
+        _ref?.Dispose();
+    }
+}

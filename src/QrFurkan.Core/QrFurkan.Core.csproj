@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>QrFurkan.Core</RootNamespace>
+    <!-- Platformdan bağımsız iş mantığı: QR/barkod üretimi ve çözümleme, içerik türleri, güvenlik analizi, yedek, CSV/XLSX -->
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- ZXing.Net (Apache-2.0): QR matrisi, 1B/2B barkod kodlayıcıları ve görselden çözümleme -->
+    <PackageReference Include="ZXing.Net" Version="0.16.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="QrFurkan.Tests" />
+  </ItemGroup>
+
+</Project>

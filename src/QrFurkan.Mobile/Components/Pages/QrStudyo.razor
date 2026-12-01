@@ -1,0 +1,438 @@
+@page "/studyo/{Tur}"
+@inject KayitDeposu Depo
+@inject Ayarlar Ayar
+@inject Arayuz Ui
+@inject SesServisi Ses
+@inject IJSRuntime JS
+@inject NavigationManager Nav
+
+<UstBar Baslik="@(_tanim?.Ad ?? "QR Stüdyosu")" AltBaslik="QR Stüdyosu" Geri="true">
+    <Sag>
+        <button class="ust-dugme" @onclick="() => _tasarimKaydetAcik = true" aria-label="Tasarımı kaydet"><Ikon Ad="palet" /></button>
+    </Sag>
+</UstBar>
+
+<div class="icerik">
+    @if (_tanim == null)
+    {
+        <Bos Simge="uyari" Baslik="Bilinmeyen içerik türü"><a class="dugme" href="olustur">Geri dön</a></Bos>
+    }
+    else
+    {
+        <QrOnizleme Svg="@_svg" Hata="@_cizimHatasi" Seffaf="@_t.SeffafArka" Anahtar="@_t.Desen.ToString()" BosMetin="@(_icerikHatasi ?? "Önizleme için içerik girin")" />
+
+        if (_rapor != null && _svg != null)
+        {
+            <div class="kart" style="margin-top:10px;padding:12px 14px">
+                <div class="puan">
+                    <b class="kucuk">Okunabilirlik</b>
+                    <div class="cubuk"><div style="width:@(_rapor.Puan)%;background:@(_rapor.Puan >= 65 ? "var(--guvenli)" : _rapor.Puan >= 40 ? "var(--supheli)" : "var(--tehlikeli)")"></div></div>
+                    <b class="kucuk">@_rapor.Ozet</b>
+                </div>
+                @foreach (var u in _rapor.Uyarilar)
+                {
+                    <div class="kucuk" style="margin-top:6px;color:@(u.Seviye == UyariSeviyesi.Hata ? "var(--tehlikeli)" : u.Seviye == UyariSeviyesi.Uyari ? "var(--supheli)" : "var(--metin-2)")">@(u.Seviye == UyariSeviyesi.Bilgi ? "ℹ️" : "⚠️") @u.Mesaj</div>
+                }
+                <button class="dugme ikincil kucuk" style="margin-top:10px" disabled="@_testEdiliyor" @onclick="OkumaTesti">
+                    @if (_testEdiliyor)
+                    {
+                        <span class="donen"></span>
+                    }
+                    Gerçek okuma testi
+                </button>
+                @if (_testSonucu != null)
+                {
+                    <span class="kucuk" style="margin-left:8px">@_testSonucu</span>
+                }
+            </div>
+        }
+
+        <Sekmeler Secenekler="SekmeListesi" @bind-Secili="_sekme" Sinif="tam" />
+
+        if (_sekme == "icerik")
+        {
+            <div class="kart" style="margin-top:12px">
+                @switch (_tur)
+                {
+                    case IcerikTuru.Url:
+                        <div class="alan"><label>Web adresi</label><input class="girdi" type="url" inputmode="url" placeholder="https://ornek.com" @bind="_url" @bind:event="oninput" @bind:after="Ciz" /></div>
+                        break;
+                    case IcerikTuru.Metin:
+                        <div class="alan"><label>Metin (@_metin.Length karakter)</label><textarea class="girdi" maxlength="2900" @bind="_metin" @bind:event="oninput" @bind:after="Ciz" placeholder="QR'a yazılacak metin"></textarea></div>
+                        break;
+                    case IcerikTuru.Telefon:
+                        <div class="alan"><label>Telefon numarası</label><input class="girdi" type="tel" placeholder="+90 5xx xxx xx xx" @bind="_telefon" @bind:event="oninput" @bind:after="Ciz" /></div>
+                        break;
+                    case IcerikTuru.Sms:
+                    case IcerikTuru.WhatsApp:
+                        <div class="alan"><label>Telefon numarası</label><input class="girdi" type="tel" placeholder="+90 5xx xxx xx xx" @bind="_telefon" @bind:event="oninput" @bind:after="Ciz" /></div>
+                        <div class="alan"><label>Mesaj (isteğe bağlı)</label><textarea class="girdi" maxlength="1000" @bind="_mesaj" @bind:event="oninput" @bind:after="Ciz"></textarea></div>
+                        break;
+                    case IcerikTuru.Eposta:
+                        <div class="alan"><label>E-posta adresi</label><input class="girdi" type="email" inputmode="email" @bind="_eposta" @bind:event="oninput" @bind:after="Ciz" /></div>
+                        <div class="alan"><label>Konu</label><input class="girdi" @bind="_konu" @bind:event="oninput" @bind:after="Ciz" /></div>
+                        <div class="alan"><label>İleti</label><textarea class="girdi" maxlength="1500" @bind="_mesaj" @bind:event="oninput" @bind:after="Ciz"></textarea></div>
+                        break;
+                    case IcerikTuru.Wifi:
+                        <div class="alan"><label>Ağ adı (SSID)</label><input class="girdi" @bind="_wifi.Ssid" @bind:event="oninput" @bind:after="Ciz" maxlength="32" /></div>
+                        <div class="alan"><label>Güvenlik</label>
+                            <select class="girdi" @bind="_wifi.Guvenlik" @bind:after="Ciz">
+                                <option value="@WifiGuvenlik.WPA2">WPA/WPA2</option>
+                                <option value="@WifiGuvenlik.WPA3">WPA3</option>
+                                <option value="@WifiGuvenlik.WEP">WEP (eski, önerilmez)</option>
+                                <option value="@WifiGuvenlik.Acik">Açık ağ (şifresiz)</option>
+                                <option value="@WifiGuvenlik.WPA2Kurumsal">WPA2-Kurumsal (EAP)</option>
+                            </select>
+                        </div>
+                        if (_wifi.Guvenlik != WifiGuvenlik.Acik)
+                        {
+                            <div class="alan"><label>Şifre</label>
+                                <div class="esnek" style="gap:8px">
+                                    <input class="girdi buyu" type="@(_sifreGoster ? "text" : "password")" autocomplete="off" @bind="_wifi.Sifre" @bind:event="oninput" @bind:after="Ciz" maxlength="63" />
+                                    <button class="ust-dugme" @onclick="() => _sifreGoster = !_sifreGoster" aria-label="Şifreyi göster"><Ikon Ad="gozat" Boyut="18" /></button>
+                                </div>
+                            </div>
+                        }
+                        if (_wifi.Guvenlik == WifiGuvenlik.WPA2Kurumsal)
+                        {
+                            <div class="izgara-2">
+                                <div class="alan"><label>EAP yöntemi</label><select class="girdi" @bind="_wifi.EapYontemi" @bind:after="Ciz"><option>PEAP</option><option>TTLS</option><option>TLS</option><option>PWD</option></select></div>
+                                <div class="alan"><label>Aşama 2</label><select class="girdi" @bind="_wifi.Asama2" @bind:after="Ciz"><option value="">—</option><option>MSCHAPV2</option><option>GTC</option><option>PAP</option></select></div>
+                            </div>
+                            <div class="alan"><label>Kimlik (kullanıcı adı)</label><input class="girdi" @bind="_wifi.Kimlik" @bind:event="oninput" @bind:after="Ciz" /></div>
+                            <div class="alan"><label>Anonim kimlik (isteğe bağlı)</label><input class="girdi" @bind="_wifi.AnonimKimlik" @bind:event="oninput" @bind:after="Ciz" /></div>
+                        }
+                        <div class="ayar-satiri"><div class="metin"><b>Gizli ağ</b><small>SSID yayınlanmıyorsa açın</small></div><Anahtar Deger="_wifi.Gizli" DegerChanged="v => { _wifi.Gizli = v; Ciz(); }" /></div>
+                        <div class="ayar-satiri"><div class="metin"><b>Şifreyi geçmişte sakla</b><small>Kapalıysa geçmişe şifresiz kaydedilir (QR görseli geçmişte gösterilmez)</small></div><Anahtar @bind-Deger="_wifiSifreSakla" /></div>
+                        if (_wifi.Guvenlik == WifiGuvenlik.WEP)
+                        {
+                            <div class="uyari-kutu" style="margin-top:10px">WEP kolayca kırılabilir; mümkünse WPA2/WPA3 kullanın.</div>
+                        }
+                        break;
+                    case IcerikTuru.Konum:
+                    case IcerikTuru.Harita:
+                        <HaritaSecici Enlem="_konum.Enlem" Boylam="_konum.Boylam" Secilebilir="true" Secildi="KonumSecildi" />
+                        <div class="izgara-2" style="margin-top:12px">
+                            <div class="alan"><label>Enlem</label><input class="girdi" type="number" step="0.000001" @bind="_konum.Enlem" @bind:after="Ciz" /></div>
+                            <div class="alan"><label>Boylam</label><input class="girdi" type="number" step="0.000001" @bind="_konum.Boylam" @bind:after="Ciz" /></div>
+                        </div>
+                        <div class="alan"><label>Etiket (isteğe bağlı)</label><input class="girdi" @bind="_konum.Etiket" @bind:event="oninput" @bind:after="Ciz" /></div>
+                        break;
+                    case IcerikTuru.Etkinlik:
+                        <div class="alan"><label>Etkinlik adı</label><input class="girdi" @bind="_etkinlik.Baslik" @bind:event="oninput" @bind:after="Ciz" /></div>
+                        <div class="ayar-satiri"><div class="metin"><b>Tüm gün</b></div><Anahtar Deger="_etkinlik.TumGun" DegerChanged="v => { _etkinlik.TumGun = v; Ciz(); }" /></div>
+                        if (_etkinlik.TumGun)
+                        {
+                            <div class="izgara-2" style="margin-top:10px">
+                                <div class="alan"><label>Başlangıç</label><input class="girdi" type="date" @bind="_etkinlik.Baslangic" @bind:format="yyyy-MM-dd" @bind:after="Ciz" /></div>
+                                <div class="alan"><label>Bitiş</label><input class="girdi" type="date" @bind="_etkinlik.Bitis" @bind:format="yyyy-MM-dd" @bind:after="Ciz" /></div>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="izgara-2" style="margin-top:10px">
+                                <div class="alan"><label>Başlangıç</label><input class="girdi" type="datetime-local" @bind="_etkinlik.Baslangic" @bind:format="yyyy-MM-ddTHH:mm" @bind:after="Ciz" /></div>
+                                <div class="alan"><label>Bitiş</label><input class="girdi" type="datetime-local" @bind="_etkinlik.Bitis" @bind:format="yyyy-MM-ddTHH:mm" @bind:after="Ciz" /></div>
+                            </div>
+                        }
+                        <div class="alan"><label>Yer</label><input class="girdi" @bind="_etkinlik.Yer" @bind:event="oninput" @bind:after="Ciz" /></div>
+                        <div class="alan"><label>Açıklama</label><textarea class="girdi" maxlength="1000" @bind="_etkinlik.Aciklama" @bind:event="oninput" @bind:after="Ciz"></textarea></div>
+                        break;
+                }
+                @if (_icerikHatasi != null && _dokunuldu)
+                {
+                    <div class="hata-kutu" style="margin:6px 0 0">@_icerikHatasi</div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="kart" style="margin-top:12px">
+                <div class="kart-baslik">Şablonlar</div>
+                <div class="cipler">
+                    @foreach (var s in Sablonlar.Hepsi)
+                    {
+                        var sablon = s;
+                        <button class="cip @(_sablonKodu == sablon.Kod ? "secili" : "")" @onclick="() => SablonUygula(sablon)">@sablon.Ad</button>
+                    }
+                </div>
+            </div>
+
+            <div class="kart" style="margin-top:12px">
+                <div class="kart-baslik">Renkler</div>
+                <div class="izgara-2">
+                    <RenkSecici Etiket="Ön plan" Deger="@_t.OnRenk" DegerChanged="v => { _t.OnRenk = v; Degisti(); }" />
+                    <RenkSecici Etiket="Arka plan" Deger="@_t.ArkaRenk" DegerChanged="v => { _t.ArkaRenk = v; Degisti(); }" />
+                </div>
+                <div class="ayar-satiri"><div class="metin"><b>Şeffaf arka plan</b><small>PNG/SVG'de; koyu zeminde okunmayabilir</small></div><Anahtar Deger="_t.SeffafArka" DegerChanged="v => { _t.SeffafArka = v; Degisti(); }" /></div>
+                <div class="alan" style="margin-top:10px"><label>Gradyan</label>
+                    <Sekmeler Secenekler="GradyanSecenek" Secili="@_t.Gradyan.ToString()" SeciliChanged="v => { _t.Gradyan = Enum.Parse<GradyanTuru>(v); Degisti(); }" />
+                </div>
+                @if (_t.Gradyan != GradyanTuru.Yok)
+                {
+                    <div class="izgara-2">
+                        <RenkSecici Etiket="2. renk" Deger="@_t.GradyanRenk2" DegerChanged="v => { _t.GradyanRenk2 = v; Degisti(); }" />
+                        @if (_t.Gradyan == GradyanTuru.Dogrusal)
+                        {
+                            <div class="alan"><label>Açı: @(_t.GradyanAci)°</label><input type="range" min="0" max="360" step="15" value="@_t.GradyanAci" @oninput="e => { _t.GradyanAci = int.Parse(e.Value!.ToString()!); Degisti(); }" /></div>
+                        }
+                    </div>
+                }
+                <RenkSecici Etiket="Göz rengi (boş = ön plan)" Deger="@(_t.GozRengi ?? _t.OnRenk)" DegerChanged="v => { _t.GozRengi = v; Degisti(); }" />
+                @if (_t.GozRengi != null)
+                {
+                    <button class="dugme hayalet kucuk" @onclick="() => { _t.GozRengi = null; Degisti(); }">Göz rengini sıfırla</button>
+                }
+            </div>
+
+            <div class="kart" style="margin-top:12px">
+                <div class="kart-baslik">Modül deseni</div>
+                <div class="izgara-4">
+                    @foreach (var d in Enum.GetValues<ModulDeseni>())
+                    {
+                        var desen = d;
+                        <button class="secim-karo @(_t.Desen == desen ? "secili" : "")" @onclick="() => { _t.Desen = desen; Degisti(); }">@((MarkupString)OrnekSvg(desen: desen))<span>@DesenAdi(desen)</span></button>
+                    }
+                </div>
+                <div class="kart-baslik" style="margin-top:14px">Göz dış çerçevesi</div>
+                <div class="izgara-4">
+                    @foreach (var d in Enum.GetValues<GozDisSekli>())
+                    {
+                        var g = d;
+                        <button class="secim-karo @(_t.GozDis == g ? "secili" : "")" @onclick="() => { _t.GozDis = g; Degisti(); }">@((MarkupString)OrnekSvg(gozDis: g))<span>@SekilAdi(g.ToString())</span></button>
+                    }
+                </div>
+                <div class="kart-baslik" style="margin-top:14px">Göz içi</div>
+                <div class="izgara-4">
+                    @foreach (var d in Enum.GetValues<GozIcSekli>())
+                    {
+                        var g = d;
+                        <button class="secim-karo @(_t.GozIc == g ? "secili" : "")" @onclick="() => { _t.GozIc = g; Degisti(); }">@((MarkupString)OrnekSvg(gozIc: g))<span>@SekilAdi(g.ToString())</span></button>
+                    }
+                </div>
+            </div>
+
+            <div class="kart" style="margin-top:12px">
+                <div class="kart-baslik">Çerçeve ve logo</div>
+                <div class="alan"><label>Çerçeve</label>
+                    <select class="girdi" value="@_t.Cerceve" @onchange="e => { _t.Cerceve = Enum.Parse<CerceveTuru>(e.Value!.ToString()!); Degisti(); }">
+                        <option value="Yok">Yok</option><option value="Cizgi">Çizgi</option><option value="AltYazi">Alt yazılı</option><option value="UstYazi">Üst yazılı</option><option value="Neon">Neon</option>
+                    </select>
+                </div>
+                @if (_t.Cerceve is CerceveTuru.AltYazi or CerceveTuru.UstYazi or CerceveTuru.Neon)
+                {
+                    <div class="alan"><label>Çerçeve metni</label><input class="girdi" maxlength="24" value="@_t.CerceveMetni" @oninput="@(e => { _t.CerceveMetni = e.Value?.ToString() ?? ""; Degisti(); })" /></div>
+                }
+                @if (_t.Cerceve != CerceveTuru.Yok)
+                {
+                    <div class="izgara-2">
+                        <RenkSecici Etiket="Çerçeve rengi" Deger="@_t.CerceveRengi" DegerChanged="v => { _t.CerceveRengi = v; Degisti(); }" />
+                        <RenkSecici Etiket="Yazı rengi" Deger="@_t.CerceveMetinRengi" DegerChanged="v => { _t.CerceveMetinRengi = v; Degisti(); }" />
+                    </div>
+                }
+                <div class="ayar-satiri"><div class="metin"><b>QR FURKAN logosu</b><small>Ortaya uygulama logosu; hata düzeltme otomatik H olur</small></div><Anahtar Deger="_t.Logo" DegerChanged="v => { _t.Logo = v; Degisti(); }" /></div>
+                @if (_t.Logo)
+                {
+                    <div class="alan" style="margin-top:8px"><label>Logo boyutu: %@((int)(_t.LogoOrani * 100))</label><input type="range" min="0.12" max="0.28" step="0.01" value="@S.N(_t.LogoOrani)" @oninput="e => { _t.LogoOrani = double.Parse(e.Value!.ToString()!, S.Inv); Degisti(); }" /></div>
+                }
+                <p class="kucuk soluk">Not: Yalnızca QR FURKAN'ın kendi logosu eklenir; başka markaların logoları eklenmez.</p>
+            </div>
+
+            <div class="kart" style="margin-top:12px">
+                <div class="kart-baslik">Gelişmiş</div>
+                <div class="alan"><label>Hata düzeltme seviyesi</label>
+                    <Sekmeler Secenekler="EccSecenek" Secili="@_t.Ecc.ToString()" SeciliChanged="v => { _t.Ecc = Enum.Parse<HataDuzeltme>(v); Degisti(); }" />
+                    <small class="soluk">L %7 · M %15 · Q %25 · H %30 hasar toleransı. Yüksek seviye daha yoğun QR üretir.</small>
+                </div>
+                <div class="alan"><label>Kenar boşluğu (sessiz bölge): @_t.KenarBosluk modül</label><input type="range" min="0" max="10" value="@_t.KenarBosluk" @oninput="e => { _t.KenarBosluk = int.Parse(e.Value!.ToString()!); Degisti(); }" /></div>
+                <button class="dugme hayalet kucuk" @onclick="Sifirla">Tasarımı sıfırla</button>
+            </div>
+        }
+
+        <div class="izgara-2" style="margin-top:16px">
+            <button class="dugme ikincil" disabled="@(_svg == null)" @onclick="DisaAc"><Ikon Ad="indir" Boyut="18" /> Dışa aktar</button>
+            <button class="dugme" disabled="@(_svg == null || _kaydediliyor)" @onclick="Kaydet"><Ikon Ad="tik" Boyut="18" /> @(_kayitId > 0 ? "Güncelle" : "Kaydet")</button>
+        </div>
+    }
+</div>
+
+@if (_svg != null)
+{
+    <DisaAktarPaneli @bind-Acik="_disaAcik" Svg="@_svg" Oran="@(_yukseklik / Math.Max(1, _genislik))" Ad="@($"QR_{_tanim?.Ad}")" Baslik="@(_tanim?.Ad ?? "QR")" AltBilgi="@_altBilgi" />
+}
+
+<AltSayfa @bind-Acik="_tasarimKaydetAcik" Baslik="Tasarımı kaydet">
+    <p class="soluk kucuk">Bu tasarımı daha sonra başka içeriklerde kullanmak için kaydedin.</p>
+    <div class="alan"><label>Tasarım adı</label><input class="girdi" @bind="_tasarimAdi" maxlength="40" placeholder="ör. Kurumsal mavi" /></div>
+    <button class="dugme tam" @onclick="TasarimKaydet">Kaydet</button>
+</AltSayfa>
+
+@code {
+    [Parameter] public string Tur { get; set; } = "";
+    [SupplyParameterFromQuery(Name = "sablon")] public string? SablonSorgu { get; set; }
+    [SupplyParameterFromQuery(Name = "tasarim")] public long? TasarimSorgu { get; set; }
+    [SupplyParameterFromQuery(Name = "kayit")] public long? KayitSorgu { get; set; }
+    [SupplyParameterFromQuery(Name = "icerik")] public string? IcerikSorgu { get; set; }
+
+    private static readonly IReadOnlyList<(string, string)> SekmeListesi = new[] { ("icerik", "İçerik"), ("tasarim", "Tasarım") };
+    private static readonly IReadOnlyList<(string, string)> GradyanSecenek = new[] { ("Yok", "Yok"), ("Dogrusal", "Doğrusal"), ("Dairesel", "Dairesel") };
+    private static readonly IReadOnlyList<(string, string)> EccSecenek = new[] { ("L", "L"), ("M", "M"), ("Q", "Q"), ("H", "H") };
+
+    private IcerikTanimi? _tanim;
+    private IcerikTuru _tur;
+    private QrTasarim _t = new();
+    private string _sekme = "icerik", _url = "", _metin = "", _telefon = "", _mesaj = "", _eposta = "", _konu = "", _tasarimAdi = "";
+    private string? _svg, _cizimHatasi, _icerikHatasi, _icerik, _altBilgi, _sablonKodu, _testSonucu;
+    private WifiBilgisi _wifi = new() { Guvenlik = WifiGuvenlik.WPA2 };
+    private KonumBilgisi _konum = new() { Enlem = 41.0082, Boylam = 28.9784 };
+    private EtkinlikBilgisi _etkinlik = new() { Baslangic = DateTime.Today.AddDays(1).AddHours(19), Bitis = DateTime.Today.AddDays(1).AddHours(21) };
+    private Okunabilirlik.Rapor? _rapor;
+    private double _genislik = 1, _yukseklik = 1;
+    private bool _disaAcik, _tasarimKaydetAcik, _kaydediliyor, _testEdiliyor, _sifreGoster, _dokunuldu, _wifiSifreSakla;
+    private long _kayitId;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _tanim = Enum.TryParse<IcerikTuru>(Tur, out var t) ? IcerikTanimlari.Hepsi.FirstOrDefault(x => x.Tur == t && x.Olusturulabilir) : null;
+        if (_tanim == null) return;
+        _tur = t;
+        _wifiSifreSakla = Ayar.WifiSifresiKaydet;
+        _t = Json.Oku<QrTasarim>(Ayar.SonTasarimJson) ?? Sablonlar.Hepsi[1].Tasarim.Kopya();
+        try
+        {
+            if (SablonSorgu != null && Sablonlar.Bul(SablonSorgu) is { } s) { _t = s.Tasarim.Kopya(); _sablonKodu = s.Kod; _sekme = "icerik"; }
+            if (TasarimSorgu is long tid && (await Depo.Tasarimlar()).FirstOrDefault(x => x.Id == tid) is { } kt && Json.Oku<QrTasarim>(kt.Json) is { } q) _t = q;
+            if (KayitSorgu is long kid && await Depo.Getir(kid) is { } k && k.Islem == Islemler.QrOlusturma) KayittanYukle(k);
+            if (IcerikSorgu != null) { _metin = IcerikSorgu; _dokunuldu = true; }
+        }
+        catch (Exception e) { HataKaydi.Yaz("Stüdyo yükleme", e); }
+        Ciz();
+    }
+
+    private void KayittanYukle(Kayit k)
+    {
+        _kayitId = k.Id;
+        if (Json.Oku<QrTasarim>(k.TasarimJson) is { } q) _t = q;
+        var c = IcerikCozumleyici.Coz(k.Icerik);
+        switch (_tur)
+        {
+            case IcerikTuru.Url: _url = c.Url ?? k.Icerik; break;
+            case IcerikTuru.Telefon: _telefon = c.Telefon ?? ""; break;
+            case IcerikTuru.Sms: case IcerikTuru.WhatsApp: _telefon = c.Telefon ?? ""; _mesaj = c.Metin ?? ""; break;
+            case IcerikTuru.Eposta: _eposta = c.Eposta ?? ""; _konu = c.Konu ?? ""; _mesaj = c.Metin ?? ""; break;
+            case IcerikTuru.Wifi:
+                if (c.Wifi != null) { _wifi = c.Wifi; if (_wifi.Sifre == "••••••") { _wifi.Sifre = ""; Ui.Goster("Şifre geçmişte saklanmamıştı; lütfen yeniden girin.", "bilgi"); } }
+                break;
+            case IcerikTuru.Konum: case IcerikTuru.Harita: if (c.Konum != null) _konum = c.Konum; break;
+            case IcerikTuru.Etkinlik: if (c.Etkinlik != null) _etkinlik = c.Etkinlik; break;
+            default: _metin = k.Icerik; break;
+        }
+        _dokunuldu = true;
+    }
+
+    private (string? Icerik, string? Hata, string Baslik) IcerikUret() => _tur switch
+    {
+        IcerikTuru.Url => IcerikDogrulama.Url(_url) is string h ? (null, h, "") : (IcerikOlusturucu.Url(_url), null, IcerikOlusturucu.Url(_url)),
+        IcerikTuru.Metin => string.IsNullOrWhiteSpace(_metin) ? (null, "Metin girin.", "") : (_metin, null, S.Kisalt(_metin, 60)),
+        IcerikTuru.Telefon => IcerikDogrulama.Telefon(_telefon) is string h ? (null, h, "") : (IcerikOlusturucu.Telefon(_telefon), null, _telefon),
+        IcerikTuru.Sms => IcerikDogrulama.Telefon(_telefon) is string h ? (null, h, "") : (IcerikOlusturucu.Sms(_telefon, _mesaj), null, "SMS: " + _telefon),
+        IcerikTuru.WhatsApp => IcerikDogrulama.Telefon(_telefon) is string h ? (null, h, "") : (IcerikOlusturucu.WhatsApp(_telefon, _mesaj), null, "WhatsApp: " + _telefon),
+        IcerikTuru.Eposta => IcerikDogrulama.Eposta(_eposta) is string h ? (null, h, "") : (IcerikOlusturucu.Eposta(_eposta, _konu, _mesaj), null, _eposta),
+        IcerikTuru.Wifi => IcerikDogrulama.Wifi(_wifi) is string h ? (null, h, "") : (IcerikOlusturucu.Wifi(_wifi), null, "Wi-Fi: " + _wifi.Ssid),
+        IcerikTuru.Konum => IcerikDogrulama.Konum(_konum) is string h ? (null, h, "") : (IcerikOlusturucu.Konum(_konum), null, _konum.Etiket ?? $"{S.N(_konum.Enlem)}, {S.N(_konum.Boylam)}"),
+        IcerikTuru.Harita => IcerikDogrulama.Konum(_konum) is string h ? (null, h, "") : (IcerikOlusturucu.Harita(_konum), null, _konum.Etiket ?? "Harita konumu"),
+        IcerikTuru.Etkinlik => IcerikDogrulama.Etkinlik(_etkinlik) is string h ? (null, h, "") : (IcerikOlusturucu.Etkinlik(_etkinlik), null, _etkinlik.Baslik),
+        _ => (null, "Desteklenmeyen tür.", "")
+    };
+
+    private string _baslik = "";
+
+    private void Ciz()
+    {
+        _testSonucu = null;
+        var (icerik, hata, baslik) = IcerikUret();
+        _icerik = icerik; _icerikHatasi = hata; _baslik = baslik;
+        if (icerik != null) _dokunuldu = true;
+        _rapor = Okunabilirlik.Degerlendir(_t);
+        if (icerik == null) { _svg = null; _cizimHatasi = null; return; }
+        try
+        {
+            var s = QrCizici.Ciz(icerik, _t);
+            _svg = s.Svg; _genislik = s.Genislik; _yukseklik = s.Yukseklik; _cizimHatasi = null;
+            _rapor = Okunabilirlik.Degerlendir(_t, s.Matris.Surum);
+            _altBilgi = _tur == IcerikTuru.Wifi ? $"Ağ: {_wifi.Ssid}" : S.Kisalt(icerik, 160);
+        }
+        catch (Exception e) { _svg = null; _cizimHatasi = e is ArgumentException ? e.Message : "QR oluşturulamadı: " + HataMesaji.Olustur(e); }
+    }
+
+    private void Degisti() { _sablonKodu = null; Ciz(); }
+    private void SablonUygula(QrSablonu s) { var logo = _t.Logo; _t = s.Tasarim.Kopya(); _t.Logo = logo; Ciz(); _sablonKodu = s.Kod; }
+    private void Sifirla() { _t = new QrTasarim(); Ciz(); }
+    private void KonumSecildi((double Enlem, double Boylam, string? Etiket) k) { _konum.Enlem = k.Enlem; _konum.Boylam = k.Boylam; if (k.Etiket != null) _konum.Etiket = k.Etiket; Ciz(); }
+
+    private void DisaAc()
+    {
+        if (_rapor?.Engelleyici == true) Ui.Goster("Uyarı: bu tasarım okunamayabilir. Okuma testini yapmanız önerilir.", "hata");
+        _disaAcik = true;
+    }
+
+    private async Task OkumaTesti()
+    {
+        if (_svg == null || _icerik == null) return;
+        _testEdiliyor = true;
+        try
+        {
+            var ok = await DisariServisi.OkumaTesti(JS, _svg, _icerik, 360) || await DisariServisi.OkumaTesti(JS, _svg, _icerik, 720);
+            _testSonucu = ok ? "✅ Okundu" : "❌ Okunamadı — kontrastı artırın veya deseni sadeleştirin";
+            if (ok) Ses.Tamam(); else Ses.Hata();
+        }
+        catch (Exception e) { _testSonucu = "Test yapılamadı: " + HataMesaji.Olustur(e); }
+        finally { _testEdiliyor = false; }
+    }
+
+    private async Task Kaydet()
+    {
+        if (_icerik == null) return;
+        if (_rapor?.Engelleyici == true && !await Ui.Onayla("Okunabilirlik riski", "Bu tasarım bazı tarayıcılarda okunamayabilir. Yine de kaydedilsin mi?", "Kaydet")) return;
+        _kaydediliyor = true;
+        try
+        {
+            Ayar.SonTasarimJson = Json.Yaz(_t);
+            var saklanacak = _tur == IcerikTuru.Wifi && !_wifiSifreSakla ? TaramaServisi.WifiSifresiz(_icerik) : _icerik;
+            var k = _kayitId > 0 ? await Depo.Getir(_kayitId) : null;
+            k ??= new Kayit { Islem = Islemler.QrOlusturma, Kaynak = "Stüdyo", Format = "QR_CODE", Tarih = DateTime.UtcNow };
+            k.Tur = _tur.ToString(); k.Icerik = saklanacak; k.Baslik = S.Kisalt(_baslik, 120); k.TasarimJson = Json.Yaz(_t);
+            if (k.Id > 0) await Depo.Guncelle(k); else _kayitId = await Depo.Ekle(k);
+            Ses.Olusturma();
+            Ui.Goster(_tur == IcerikTuru.Wifi && !_wifiSifreSakla ? "Kaydedildi (şifre geçmişe yazılmadı) ✅" : "Geçmişe kaydedildi ✅", "basari");
+        }
+        catch (Exception e) { HataKaydi.Yaz("QR kaydet", e); Ui.Goster(HataMesaji.Olustur(e), "hata"); }
+        finally { _kaydediliyor = false; }
+    }
+
+    private async Task TasarimKaydet()
+    {
+        if (string.IsNullOrWhiteSpace(_tasarimAdi)) { Ui.Goster("Tasarıma bir ad verin.", "hata"); return; }
+        await Depo.TasarimKaydet(new KayitliTasarim { Ad = _tasarimAdi.Trim(), Json = Json.Yaz(_t) });
+        _tasarimKaydetAcik = false; _tasarimAdi = "";
+        Ui.Goster("Tasarım kaydedildi 🎨", "basari");
+    }
+
+    private static readonly Dictionary<string, string> _ornekler = new();
+    private string OrnekSvg(ModulDeseni? desen = null, GozDisSekli? gozDis = null, GozIcSekli? gozIc = null)
+    {
+        var anahtar = $"{desen}{gozDis}{gozIc}";
+        if (_ornekler.TryGetValue(anahtar, out var s)) return s;
+        var t = new QrTasarim { OnRenk = "#7C5CFF", KenarBosluk = 1, Boyut = 120, Desen = desen ?? ModulDeseni.Kare, GozDis = gozDis ?? GozDisSekli.Kare, GozIc = gozIc ?? GozIcSekli.Kare, Ecc = HataDuzeltme.L };
+        s = QrCizici.Ciz("QRF", t).Svg;
+        _ornekler[anahtar] = s;
+        return s;
+    }
+
+    private static string DesenAdi(ModulDeseni d) => d switch
+    {
+        ModulDeseni.Kare => "Kare", ModulDeseni.Yuvarlatilmis => "Yuvarlak", ModulDeseni.Nokta => "Nokta", ModulDeseni.Elmas => "Elmas",
+        ModulDeseni.Piksel => "Piksel", ModulDeseni.DikeyCizgi => "Dikey", ModulDeseni.YatayCizgi => "Yatay", _ => d.ToString()
+    };
+    private static string SekilAdi(string s) => s switch { "Yuvarlatilmis" => "Yuvarlak", "Daire" => "Daire", "Yaprak" => "Yaprak", "Elmas" => "Elmas", _ => "Kare" };
+}

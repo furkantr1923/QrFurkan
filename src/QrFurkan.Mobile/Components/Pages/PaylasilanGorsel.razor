@@ -1,0 +1,28 @@
+@page "/paylasilan-gorsel"
+@inject TaramaServisi Tarama
+
+<UstBar Baslik="Paylaşılan görsel" Geri="true" />
+<div class="icerik">
+    @if (_hata == null)
+    {
+        <div class="ortala" style="padding:60px 0"><span class="donen" style="width:34px;height:34px"></span><p class="soluk" style="margin-top:14px">Görsel taranıyor…</p></div>
+    }
+    else
+    {
+        <Bos Simge="uyari" Baslik="Görsel okunamadı" Metin="@_hata">
+            <a class="dugme" href="tara">Tara ekranına git</a>
+        </Bos>
+    }
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "uri")] public string? Uri { get; set; }
+    private string? _hata;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (string.IsNullOrEmpty(Uri)) { _hata = "Paylaşılan görsel bulunamadı."; return; }
+        try { await Tarama.PaylasilandanTara(Uri); _hata ??= "Görselde okunabilir bir kod bulunamadı."; }
+        catch (Exception e) { HataKaydi.Yaz("Paylaşılan görsel", e); _hata = HataMesaji.Olustur(e); }
+    }
+}

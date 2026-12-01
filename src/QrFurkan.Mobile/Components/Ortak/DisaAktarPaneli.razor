@@ -1,0 +1,67 @@
+@inject IJSRuntime JS
+@inject DisariServisi Disari
+@inject Arayuz Ui
+<AltSayfa Acik="Acik" AcikChanged="AcikChanged" Baslik="Dışa aktar">
+    <div class="alan">
+        <label>Biçim</label>
+        <Sekmeler Secenekler="Bicimler" @bind-Secili="_bicim" />
+    </div>
+    @if (_bicim is "Png" or "Jpg" or "Pdf")
+    {
+        <div class="alan">
+            <label>Çözünürlük: @(_boyut) px</label>
+            <input type="range" min="256" max="4096" step="128" @bind="_boyut" @bind:event="oninput" />
+        </div>
+    }
+    @if (_bicim == "Svg")
+    {
+        <div class="bilgi-kutu">SVG vektördür; her boyutta keskin kalır, baskı için idealdir.</div>
+    }
+    @if (_bicim == "Jpg")
+    {
+        <div class="bilgi-kutu">JPG şeffaflığı desteklemez; şeffaf arka plan beyaz olur.</div>
+    }
+    <div class="izgara-2" style="margin-top:6px">
+        <button class="dugme ikincil" disabled="@_calisiyor" @onclick="() => Yap(false)"><Ikon Ad="paylas" Boyut="18" /> Paylaş</button>
+        <button class="dugme" disabled="@_calisiyor" @onclick="() => Yap(true)">
+            @if (_calisiyor)
+            {
+                <span class="donen"></span>
+            }
+            else
+            {
+                <Ikon Ad="indir" Boyut="18" />
+            }
+            Kaydet
+        </button>
+    </div>
+</AltSayfa>
+
+@code {
+    [Parameter] public bool Acik { get; set; }
+    [Parameter] public EventCallback<bool> AcikChanged { get; set; }
+    [Parameter, EditorRequired] public string Svg { get; set; } = "";
+    [Parameter] public double Oran { get; set; } = 1;   // yükseklik / genişlik
+    [Parameter] public string Ad { get; set; } = "QRFURKAN";
+    [Parameter] public string Baslik { get; set; } = "QR FURKAN";
+    [Parameter] public string? AltBilgi { get; set; }
+
+    private static readonly IReadOnlyList<(string, string)> Bicimler = new[] { ("Png", "PNG"), ("Jpg", "JPG"), ("Svg", "SVG"), ("Pdf", "PDF") };
+    private string _bicim = "Png";
+    private int _boyut = 1024;
+    private bool _calisiyor;
+
+    private async Task Yap(bool kaydet)
+    {
+        _calisiyor = true;
+        try
+        {
+            var b = Enum.Parse<DisaBicim>(_bicim);
+            var ok = await Disari.DisaAktar(JS, Svg, _boyut, Math.Max(1, _boyut * Oran), b, Ad, Baslik, AltBilgi, kaydet);
+            if (ok && kaydet) Ui.Goster("Dosya kaydedildi ✅", "basari");
+            if (ok) await AcikChanged.InvokeAsync(false);
+        }
+        catch (Exception e) { HataKaydi.Yaz("Dışa aktarma", e); Ui.Goster("Dışa aktarılamadı: " + HataMesaji.Olustur(e), "hata"); }
+        finally { _calisiyor = false; }
+    }
+}

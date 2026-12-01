@@ -1,0 +1,30 @@
+<div class="onizleme @(Seffaf ? "seffaf" : "")">
+    @if (Hata != null)
+    {
+        <div class="ortala" style="padding:20px">
+            <Ikon Ad="uyari" Boyut="34" />
+            <p class="kucuk" style="margin-top:8px">@Hata</p>
+        </div>
+    }
+    else if (Svg == null)
+    {
+        <div class="ortala soluk" style="padding:20px">
+            <Ikon Ad="qr" Boyut="54" />
+            <p class="kucuk" style="margin-top:8px">@BosMetin</p>
+        </div>
+    }
+    else
+    {
+        <div class="sahne" @key="Anahtar" style="@(Genis ? "width:min(88vw,420px)" : "")">@((MarkupString)Svg)</div>
+    }
+</div>
+
+@code {
+    [Parameter] public string? Svg { get; set; }
+    [Parameter] public string? Hata { get; set; }
+    [Parameter] public bool Seffaf { get; set; }
+    [Parameter] public bool Genis { get; set; }
+    [Parameter] public string BosMetin { get; set; } = "Önizleme için içerik girin";
+    /// <summary>Değiştiğinde giriş animasyonu yeniden oynar.</summary>
+    [Parameter] public string? Anahtar { get; set; }
+}

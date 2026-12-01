@@ -1,0 +1,173 @@
+@page "/yedekleme"
+@inject YedekServisi Yedek
+@inject DisariServisi Disari
+@inject Ayarlar Ayar
+@inject Arayuz Ui
+@inject SesServisi Ses
+
+<UstBar Baslik="Yedekleme" AltBaslik="Hesap yok, bulut yok — dosya sizde" Geri="true" />
+
+<div class="icerik">
+    <div class="kart">
+        <div class="kart-baslik">Yedek oluştur</div>
+        <p class="kucuk soluk" style="margin-top:0">Geçmiş, favoriler, klasörler, kayıtlı tasarımlar ve ayarlar tek dosyada (.qrfyedek = ZIP). PIN ve API anahtarı yedeğe <b>dahil edilmez</b>.</p>
+        <div class="ayar-satiri"><div class="metin"><b>Şifrele</b><small>AES-256 + HMAC, PBKDF2 (210.000 tur)</small></div><Anahtar @bind-Deger="_sifrele" /></div>
+        @if (_sifrele)
+        {
+            <div class="izgara-2" style="margin-top:10px">
+                <div class="alan"><label>Şifre (en az 8)</label><input class="girdi" type="password" autocomplete="new-password" @bind="_sifre" /></div>
+                <div class="alan"><label>Şifre tekrar</label><input class="girdi" type="password" autocomplete="new-password" @bind="_sifre2" /></div>
+            </div>
+            <div class="uyari-kutu">Şifreyi unutursanız yedek açılamaz; şifre hiçbir yerde saklanmaz.</div>
+        }
+        <div class="izgara-2" style="margin-top:8px">
+            <button class="dugme" disabled="@_calisiyor" @onclick="() => YedekAl(true)"><Ikon Ad="indir" Boyut="18" /> Kaydet</button>
+            <button class="dugme ikincil" disabled="@_calisiyor" @onclick="() => YedekAl(false)"><Ikon Ad="paylas" Boyut="18" /> Paylaş</button>
+        </div>
+        <button class="dugme hayalet tam" style="margin-top:6px" disabled="@_calisiyor" @onclick="JsonDisa">Okunabilir JSON olarak dışa aktar</button>
+    </div>
+
+    <div class="kart" style="margin-top:14px">
+        <div class="kart-baslik">Geri yükle</div>
+        <button class="dugme ikincil tam" disabled="@_calisiyor" @onclick="DosyaSec"><Ikon Ad="dosya" Boyut="18" /> Yedek dosyası seç</button>
+        @if (_onizleme != null)
+        {
+            <div class="bilgi-kutu" style="margin-top:12px">
+                <b>@_dosyaAdi</b><br />
+                Oluşturma: @_onizleme.Olusturma.ToLocalTime().ToString("dd MMMM yyyy HH:mm", S.Tr) · Sürüm @_onizleme.UygulamaSurumu<br />
+                @_onizleme.KayitSayisi kayıt · @_onizleme.KlasorSayisi klasör · @_onizleme.TasarimSayisi tasarım · @(_onizleme.Sifreli ? "🔒 şifreli" : "şifresiz")
+            </div>
+            if (_onizleme.Sifreli)
+            {
+                <div class="alan"><label>Yedek şifresi</label><input class="girdi" type="password" @bind="_acmaSifresi" /></div>
+            }
+            <div class="alan"><label>Yükleme şekli</label><Sekmeler Secenekler="Modlar" @bind-Secili="_mod" /></div>
+            <p class="kucuk soluk">@(_mod == "birlestir" ? "Mevcut verileriniz korunur; yedekteki kayıtlar eklenir (aynı kayıtlar tekrarlanmaz)." : "Mevcut tüm veriler silinir ve yerine yedek yüklenir; ayarlar da geri yüklenir.")</p>
+            <button class="dugme tam @(_mod == "degistir" ? "tehlike" : "")" disabled="@_calisiyor" @onclick="GeriYukle">Geri yükle</button>
+        }
+    </div>
+
+    <div class="kart" style="margin-top:14px">
+        <div class="kart-baslik">Otomatik yedek</div>
+        <div class="alan"><label>Sıklık</label><Sekmeler Secenekler="Sikliklar" Secili="@Ayar.OtomatikYedek" SeciliChanged="SiklikDegisti" /></div>
+        @if (Ayar.OtomatikYedek != "kapali")
+        {
+            <div class="alan"><label>Saklanacak yedek sayısı: @Ayar.OtomatikYedekSayisi</label><input type="range" min="1" max="20" value="@Ayar.OtomatikYedekSayisi" @onchange="e => Ayar.OtomatikYedekSayisi = int.Parse(e.Value!.ToString()!)" /></div>
+            <div class="ayar-satiri"><div class="metin"><b>Ek kopya klasörü</b><small>@(Ayar.YedekKlasorUri != null ? "Seçildi ✅ (cihaz sıfırlanırsa korunur)" : "İsteğe bağlı: İndirilenler, Drive klasörü vb.")</small></div>
+                <button class="dugme ikincil kucuk" @onclick="KlasorSec">@(Ayar.YedekKlasorUri != null ? "Değiştir" : "Seç")</button>
+            </div>
+            <p class="kucuk soluk">Son otomatik yedek: @(Ayar.SonOtomatikYedek == DateTime.MinValue ? "henüz yok" : Ayar.SonOtomatikYedek.ToString("dd MMM yyyy HH:mm", S.Tr)). Otomatik yedekler şifresizdir; uygulamanın özel klasöründe tutulur. Android, zamanlamayı pil durumuna göre geciktirebilir; cihaz yeniden başlatılınca zamanlama uygulama açıldığında yenilenir.</p>
+            <button class="dugme hayalet kucuk" disabled="@_calisiyor" @onclick="SimdiCalistir">Şimdi otomatik yedek al</button>
+        }
+        @if (_otomatikler.Count > 0)
+        {
+            <div style="margin-top:8px">
+                @foreach (var f in _otomatikler)
+                {
+                    var dosya = f;
+                    <div class="ayar-satiri"><div class="metin"><b class="kucuk">@dosya.Name</b><small>@((dosya.Length / 1024.0).ToString("0.#", S.Tr)) KB</small></div>
+                        <button class="dugme hayalet kucuk" @onclick="() => OtomatikSec(dosya)">Geri yükle</button>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private static readonly IReadOnlyList<(string, string)> Modlar = new[] { ("birlestir", "Birleştir"), ("degistir", "Değiştir") };
+    private static readonly IReadOnlyList<(string, string)> Sikliklar = new[] { ("kapali", "Kapalı"), ("gunluk", "Günlük"), ("haftalik", "Haftalık") };
+    private bool _sifrele, _calisiyor;
+    private string _sifre = "", _sifre2 = "", _acmaSifresi = "", _mod = "birlestir";
+    private byte[]? _dosya;
+    private string? _dosyaAdi;
+    private YedekBilgisi? _onizleme;
+    private List<FileInfo> _otomatikler = new();
+
+    protected override void OnInitialized() => Listele();
+    private void Listele() { try { _otomatikler = Yedek.OtomatikYedekler(); } catch (Exception e) { HataKaydi.Yaz("Oto yedek listesi", e); } }
+
+    private async Task YedekAl(bool kaydet)
+    {
+        if (_sifrele)
+        {
+            if (_sifre.Length < 8) { Ui.Goster("Şifre en az 8 karakter olmalı.", "hata"); return; }
+            if (_sifre != _sifre2) { Ui.Goster("Şifreler eşleşmiyor.", "hata"); return; }
+        }
+        _calisiyor = true;
+        try
+        {
+            var veri = await Yedek.Olustur(_sifrele ? _sifre : null);
+            var ok = await Disari.Kaydet(veri, YedekServisi.DosyaAdi(), "application/zip", kaydet);
+            if (ok) { Ses.Tamam(); if (kaydet) Ui.Goster("Yedek kaydedildi ✅", "basari"); }
+            _sifre = _sifre2 = "";
+        }
+        catch (Exception e) { HataKaydi.Yaz("Yedek oluştur", e); Ses.Hata(); Ui.Goster("Yedek oluşturulamadı: " + HataMesaji.Olustur(e), "hata"); }
+        finally { _calisiyor = false; }
+    }
+
+    private async Task JsonDisa()
+    {
+        if (!await Ui.Onayla("JSON dışa aktarılsın mı?", "JSON dosyası şifresizdir ve tüm kayıtlarınızı okunabilir metin olarak içerir.", "Dışa aktar")) return;
+        _calisiyor = true;
+        try { await Disari.Kaydet(await Yedek.JsonOlustur(), YedekServisi.DosyaAdi(".json"), "application/json", true); }
+        catch (Exception e) { Ui.Goster(HataMesaji.Olustur(e), "hata"); }
+        finally { _calisiyor = false; }
+    }
+
+    private async Task DosyaSec()
+    {
+        try
+        {
+            var f = await FilePicker.Default.PickAsync(new PickOptions { PickerTitle = "QR FURKAN yedeği seçin" });
+            if (f == null) return;
+            await using var s = await f.OpenReadAsync();
+            using var ms = new MemoryStream();
+            await s.CopyToAsync(ms);
+            Yukle(ms.ToArray(), f.FileName);
+        }
+        catch (Exception e) { Ui.Goster("Dosya okunamadı: " + HataMesaji.Olustur(e), "hata"); }
+    }
+
+    private void OtomatikSec(FileInfo f) => Yukle(File.ReadAllBytes(f.FullName), f.Name);
+
+    private void Yukle(byte[] veri, string ad)
+    {
+        try { _onizleme = YedekPaketi.Onizle(veri); _dosya = veri; _dosyaAdi = ad; _acmaSifresi = ""; }
+        catch (YedekHatasi e) { _onizleme = null; Ui.Goster(e.Message, "hata"); }
+        catch (Exception e) { _onizleme = null; Ui.Goster("Geçerli bir QR FURKAN yedeği değil: " + HataMesaji.Olustur(e), "hata"); }
+    }
+
+    private async Task GeriYukle()
+    {
+        if (_dosya == null || _onizleme == null) return;
+        if (_mod == "degistir" && !await Ui.Onayla("Mevcut veriler silinsin mi?", "Geçerli tüm kayıtlarınız yedekle değiştirilecek. Bu işlem geri alınamaz.", "Değiştir", tehlikeli: true)) return;
+        _calisiyor = true;
+        try
+        {
+            await Yedek.Uygula(_dosya, _onizleme.Sifreli ? _acmaSifresi : null, _mod == "birlestir");
+            Ses.Tamam();
+            Ui.Goster($"Yedek geri yüklendi ✅ ({_onizleme.KayitSayisi} kayıt)", "basari");
+            _onizleme = null; _dosya = null; _acmaSifresi = "";
+        }
+        catch (YedekHatasi e) { Ses.Hata(); Ui.Goster(e.Message, "hata"); }
+        catch (Exception e) { HataKaydi.Yaz("Geri yükle", e); Ses.Hata(); Ui.Goster("Geri yüklenemedi: " + HataMesaji.Olustur(e), "hata"); }
+        finally { _calisiyor = false; }
+    }
+
+    private void SiklikDegisti(string v) { Ayar.OtomatikYedek = v; Yedek.Zamanla(); }
+
+    private async Task KlasorSec()
+    {
+        var uri = await AndroidDosya.KlasorSec();
+        if (uri != null) { Ayar.YedekKlasorUri = uri; Ui.Goster("Yedek klasörü seçildi 📁", "basari"); }
+    }
+
+    private async Task SimdiCalistir()
+    {
+        _calisiyor = true;
+        try { await Yedek.OtomatikCalistir(zorla: true); Listele(); Ui.Goster("Otomatik yedek alındı ✅", "basari"); }
+        catch (Exception e) { HataKaydi.Yaz("Oto yedek", e); Ui.Goster(HataMesaji.Olustur(e), "hata"); }
+        finally { _calisiyor = false; }
+    }
+}
